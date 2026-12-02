@@ -316,8 +316,22 @@ public sealed class RatingStoreTests : IDisposable
         var store = NewStore();
 
         Assert.Equal(RatingLevels.Amazing, store.Get(_user, _item)!.Value);
-        Assert.Throws<InvalidOperationException>(() => store.SetExplicit(_user, Guid.NewGuid(), "Movie", RatingLevels.Good));
+        Assert.Throws<ReadOnlyRatingsException>(() => store.SetExplicit(_user, Guid.NewGuid(), "Movie", RatingLevels.Good));
         Assert.Equal(content, File.ReadAllText(UserFile(_user)));
+    }
+
+    // docs/REVIEW.md FILE-2: a file written by a newer plugin is never moved aside or overwritten, even if unreadable here.
+    [Fact]
+    public void NewerIncompatibleSchema_IsLeftAloneAndReadOnly()
+    {
+        var content = "{\"schemaVersion\":2,\"ratings\":{\"" + _item + "\":{\"value\":\"great\"}}}";
+        File.WriteAllText(UserFile(_user), content);
+        var store = NewStore();
+
+        Assert.Empty(store.GetAll(_user));
+        Assert.Throws<ReadOnlyRatingsException>(() => store.SetExplicit(_user, _item, "Movie", RatingLevels.Good));
+        Assert.Equal(content, File.ReadAllText(UserFile(_user)));
+        Assert.Empty(Directory.GetFiles(_dir.Path, "*.corrupt-*"));
     }
 
     [Fact]

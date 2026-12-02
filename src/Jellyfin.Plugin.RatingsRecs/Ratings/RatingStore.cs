@@ -316,7 +316,7 @@ public sealed class RatingStore : IRatingStore
     {
         if (user.ReadOnlyReason is not null)
         {
-            throw new InvalidOperationException(user.ReadOnlyReason);
+            throw new ReadOnlyRatingsException(user.ReadOnlyReason);
         }
     }
 
@@ -370,21 +370,26 @@ public sealed class RatingStore : IRatingStore
     private UserRatings? TryRead(string path)
     {
         var user = new UserRatings();
+        var text = File.ReadAllText(path);
+
+        // A file from a newer plugin is never moved aside or overwritten, even when this version cannot read it
+        // (docs/REVIEW.md FILE-2): going back to an older plugin must not lose the ratings.
+        var version = SchemaVersionOf(text);
+        if (version > CurrentSchemaVersion)
+        {
+            user.ReadOnlyReason = string.Format(
+                CultureInfo.InvariantCulture,
+                "Rating file {0} has schema version {1}, newer than supported {2}: it is read-only. Update the plugin.",
+                path,
+                version,
+                CurrentSchemaVersion);
+            _logger.LogWarning("{Reason}", user.ReadOnlyReason);
+        }
+
         try
         {
-            var file = JsonSerializer.Deserialize<RatingFile>(File.ReadAllText(path), JsonOptions)
+            var file = JsonSerializer.Deserialize<RatingFile>(text, JsonOptions)
                 ?? throw new JsonException("Empty rating file.");
-            if (file.SchemaVersion > CurrentSchemaVersion)
-            {
-                user.ReadOnlyReason = string.Format(
-                    CultureInfo.InvariantCulture,
-                    "Rating file {0} has schema version {1}, newer than supported {2}: it is read-only. Update the plugin.",
-                    path,
-                    file.SchemaVersion,
-                    CurrentSchemaVersion);
-                _logger.LogWarning("{Reason}", user.ReadOnlyReason);
-            }
-
             user.Preferences = file.Preferences ?? new UserPreferences();
             foreach (var entry in file.Ratings ?? new List<RatingEntry>())
             {
@@ -404,11 +409,32 @@ public sealed class RatingStore : IRatingStore
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
+            if (user.ReadOnlyReason is not null)
+            {
+                _logger.LogWarning(ex, "Rating file {Path} from a newer plugin cannot be read by this version; it is left untouched", path);
+                return new UserRatings { ReadOnlyReason = user.ReadOnlyReason };
+            }
+
             _logger.LogError(ex, "Rating file {Path} is unreadable", path);
             return null;
         }
 
         return user;
+    }
+
+    private static int SchemaVersionOf(string text)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(text);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("schemaVersion", out var version)
+                && version.TryGetInt32(out var number) ? number : 0;
+        }
+        catch (JsonException)
+        {
+            return 0;
+        }
     }
 
     private void Save(Guid userId, UserRatings user, Action undo)

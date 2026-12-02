@@ -29,6 +29,21 @@ public class RequiresEnabledTests
         Assert.Equal(status, (context.Result as ObjectResult)?.StatusCode);
     }
 
+    // docs/REVIEW.md FILE-2: a read-only rating file answers 409 with its reason.
+    [Fact]
+    public void ReadOnlyRatings_Answer409()
+    {
+        var context = new ActionExecutedContext(new ActionContext(new DefaultHttpContext(), new RouteData(), new ActionDescriptor()), [], new object())
+        {
+            Exception = new Jellyfin.Plugin.RatingsRecs.Ratings.ReadOnlyRatingsException("newer schema"),
+        };
+
+        new RequiresEnabledAttribute().OnActionExecuted(context);
+
+        Assert.True(context.ExceptionHandled);
+        Assert.Equal(StatusCodes.Status409Conflict, (context.Result as ObjectResult)?.StatusCode);
+    }
+
     [Theory]
     [InlineData(typeof(RatingsController), true)]
     [InlineData(typeof(RecommendationsController), true)]
