@@ -1,8 +1,9 @@
 name: CI
 
 on:
+  # Branches only: with just tags-ignore GitHub would skip branch pushes; release tags run release.yml.
   push:
-    tags-ignore: ['v*']
+    branches: ['**']
   pull_request:
 
 concurrency:
