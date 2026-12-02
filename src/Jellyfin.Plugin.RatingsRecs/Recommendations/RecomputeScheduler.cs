@@ -25,6 +25,7 @@ public sealed class RecomputeScheduler : IHostedService, IDisposable
 
     private readonly ConcurrentDictionary<Guid, Timer> _userTimers = new();
     private readonly ConcurrentDictionary<Guid, byte> _pending = new();
+    private readonly ConcurrentDictionary<Task, byte> _running = new();
     private readonly RecommendationService _service;
     private readonly IRatingStore _store;
     private readonly ITaskManager _taskManager;
@@ -73,6 +74,9 @@ public sealed class RecomputeScheduler : IHostedService, IDisposable
         }
 
         await _stopping.CancelAsync().ConfigureAwait(false);
+
+        // Let a computation in progress stop before the services it uses are disposed (docs/REVIEW.md PERF-6).
+        await Task.WhenAny(Task.WhenAll(_running.Keys), Task.Delay(TimeSpan.FromSeconds(5), CancellationToken.None)).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -138,7 +142,7 @@ public sealed class RecomputeScheduler : IHostedService, IDisposable
 
     private void Run(Func<Task> work)
     {
-        _ = Task.Run(async () =>
+        var task = Task.Run(async () =>
         {
             try
             {
@@ -153,5 +157,7 @@ public sealed class RecomputeScheduler : IHostedService, IDisposable
                 _logger.LogError(ex, "Background recomputation failed");
             }
         });
+        _running[task] = 0;
+        task.ContinueWith(t => _running.TryRemove(t, out _), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
     }
 }

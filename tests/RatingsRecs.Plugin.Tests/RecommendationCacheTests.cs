@@ -88,6 +88,17 @@ public sealed class RecommendationCacheTests : IDisposable
         Assert.NotNull(service.Get(user.Id));
     }
 
+    // docs/REVIEW.md PERF-6: the scheduled task fails when every user failed.
+    [Fact]
+    public async Task ComputeAll_FailsWhenEveryUserFails()
+    {
+        var users = new Users([NewUser("a"), NewUser("b")]) { FailuresLeft = 2 };
+        var store = new RatingStore(_dir.Path, NullLogger<RatingStore>.Instance, TimeProvider.System);
+        var service = new RecommendationService(users, store, new LibrarySnapshotBuilder(new ListLibrary([]), new NullUserData()), new ProfileItemCache(System.IO.Path.Combine(_dir.Path, "profile-items.json"), NullLogger<ProfileItemCache>.Instance), new FixedConfig(), TimeProvider.System, NullLogger<RecommendationService>.Instance);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ComputeAllAsync(null, CancellationToken.None));
+    }
+
     private static async Task WaitUntil(Func<bool> condition)
     {
         for (var i = 0; i < 100 && !condition(); i++)

@@ -82,7 +82,7 @@ public sealed class RecommendationService : IDisposable
                 return;
             }
 
-            ComputeCore(user);
+            ComputeCore(user, cancellationToken);
         }
         finally
         {
@@ -116,7 +116,9 @@ public sealed class RecommendationService : IDisposable
                 _logger.LogWarning(ex, "Could not compute the season credits report");
             }
 
+            progress?.Report(5);
             var users = _users.GetUsers();
+            var failures = 0;
             for (var i = 0; i < users.Count; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -126,10 +128,11 @@ public sealed class RecommendationService : IDisposable
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
                 {
+                    failures++;
                     _logger.LogError(ex, "Recommendations failed for user {UserId}", users[i].Id);
                 }
 
-                progress?.Report(100.0 * (i + 1) / users.Count);
+                progress?.Report(5 + (95.0 * (i + 1) / users.Count));
             }
 
             // Deleted users: their cached library context would otherwise stay in memory until restart.
@@ -142,6 +145,12 @@ public sealed class RecommendationService : IDisposable
             _profileItems.Keep(users.SelectMany(u => _store.GetAll(u.Id)).Select(r => r.ItemId).ToHashSet());
             _profileItems.Save();
             _logger.LogInformation("Recommendations recomputed for {Users} users", users.Count);
+
+            // The scheduled task shows "Failed" instead of "Completed" when nobody could be computed (docs/REVIEW.md PERF-6).
+            if (users.Count > 0 && failures == users.Count)
+            {
+                throw new InvalidOperationException("Recommendations failed for every user; see the errors above in the log.");
+            }
         }
         finally
         {
@@ -152,7 +161,7 @@ public sealed class RecommendationService : IDisposable
     /// <inheritdoc />
     public void Dispose() => _gate.Dispose();
 
-    private void ComputeCore(Jellyfin.Database.Implementations.Entities.User user)
+    private void ComputeCore(Jellyfin.Database.Implementations.Entities.User user, CancellationToken cancellationToken)
     {
         var total = Stopwatch.StartNew();
         var config = _config.Current;
@@ -160,6 +169,7 @@ public sealed class RecommendationService : IDisposable
         var mode = SeriesModes.Effective(config, _store.GetPreferences(user.Id));
         var settings = EngineSettingsFactory.From(config);
         var snapshot = _snapshots.Build(user, SeriesModes.SeasonsRateable(mode), settings);
+        cancellationToken.ThrowIfCancellationRequested();
         var stored = _store.GetAll(user.Id);
         var signals = SignalBuilder.Build(stored, snapshot.Facts, config, now);
         var rated = stored.Select(r => r.ItemId).ToHashSet();
