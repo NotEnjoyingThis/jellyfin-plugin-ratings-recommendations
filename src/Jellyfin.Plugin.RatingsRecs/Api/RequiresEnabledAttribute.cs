@@ -1,0 +1,28 @@
+using Jellyfin.Plugin.RatingsRecs.Configuration;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Jellyfin.Plugin.RatingsRecs.Api;
+
+/// <summary>
+/// Answers 503 while the plugin is switched off in its settings (docs/REVIEW.md API-7: "Enabled" means the plugin is inert).
+/// The status and web asset endpoints stay available so the settings page can still show and switch it back on.
+/// </summary>
+public sealed class RequiresEnabledAttribute : ActionFilterAttribute
+{
+    /// <inheritdoc />
+    public override void OnActionExecuting(ActionExecutingContext context)
+    {
+        System.ArgumentNullException.ThrowIfNull(context);
+        var config = context.HttpContext.RequestServices.GetService<IPluginConfigProvider>();
+        if (config is not null && !config.Current.Enabled)
+        {
+            context.Result = new ObjectResult(new ProblemDetails { Status = StatusCodes.Status503ServiceUnavailable, Detail = "Ratings & Recommendations is switched off in its settings." })
+            {
+                StatusCode = StatusCodes.Status503ServiceUnavailable,
+            };
+        }
+    }
+}

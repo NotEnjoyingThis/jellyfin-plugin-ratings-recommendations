@@ -82,7 +82,7 @@ public sealed class UserDataListener : IHostedService
     {
         try
         {
-            if (e?.Item is null || e.UserData is null)
+            if (e?.Item is null || e.UserData is null || !_config.Current.Enabled)
             {
                 return;
             }

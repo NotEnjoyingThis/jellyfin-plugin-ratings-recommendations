@@ -95,5 +95,5 @@ public class HomeSectionResults
     private static QueryResult<BaseItemDto> Empty() => new([]) { TotalRecordCount = 0 };
 
     private Jellyfin.Database.Implementations.Entities.User? ResolveUser(HomeSectionPayload? payload)
-        => payload is not null && CallerMayRead(_http.HttpContext?.User, payload.UserId) ? _users.GetUser(payload.UserId) : null;
+        => payload is not null && _config.Current.Enabled && CallerMayRead(_http.HttpContext?.User, payload.UserId) ? _users.GetUser(payload.UserId) : null;
 }

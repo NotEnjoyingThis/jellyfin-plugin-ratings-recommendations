@@ -9,7 +9,9 @@ namespace Jellyfin.Plugin.RatingsRecs.Configuration;
 public class PluginConfiguration : BasePluginConfiguration
 {
     /// <summary>
-    /// Gets or sets a value indicating whether the plugin features are enabled.
+    /// Gets or sets a value indicating whether the plugin features are enabled. When off the plugin is inert: no web
+    /// script, home rows, provider or override, the rating API answers 503 and Favourites from other apps are not read.
+    /// Ratings stay stored; the settings page and its status keep working.
     /// </summary>
     public bool Enabled { get; set; } = true;
 

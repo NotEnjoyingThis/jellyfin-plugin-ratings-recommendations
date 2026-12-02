@@ -14,6 +14,7 @@ namespace Jellyfin.Plugin.RatingsRecs.Api;
 /// </summary>
 [ApiController]
 [Authorize]
+[RequiresEnabled]
 [Route("RatingsRecs")]
 [Produces(MediaTypeNames.Application.Json)]
 public class RecommendationsController : ControllerBase
