@@ -335,6 +335,15 @@ Repository dei plugin: `https://www.iamparadox.dev/jellyfin/plugins/manifest.jso
   `static void RegisterSection(JObject)`, invariato tra 2.5.11 e 3.0.4. Payload: `id, displayText, limit, route, additionalData,
   resultsAssembly, resultsClass, resultsMethod` (oppure `resultsEndpoint`). Metodo **d'istanza** creato con `ActivatorUtilities` (DI),
   parametro `{ UserId, AdditionalData }`, ritorno `QueryResult<BaseItemDto>`.
+  HSS prima della 3.0.3.0 passa lo `UserId` della query senza controllarlo: le nostre sezioni rispondono solo se la
+  richiesta HTTP corrente (`IHttpContextAccessor`) è dello stesso utente (claim `Jellyfin-UserId`) o di un
+  amministratore (ruolo `Administrator`), altrimenti lista vuota (REVIEW.md API-2, 1.0.1).
+  HSS 3.0.4 su 10.11.11 (impostazione globale `Enabled` = false, utente con sezioni scelte): `GET /HomeScreen/Sections`
+  risponde alla prima chiamata dopo l'avvio e poi resta appeso; la home dell'utente mostra "Non c'è niente qui".
+  Succede anche con la v1.0.0 e anche togliendo le nostre due sezioni: è di HSS, non nostro (verificato 02/12/2026).
+- Tutte le chiamate via reflection (`PluginInterop`) trasformano **qualunque** eccezione (tranne OutOfMemory) in hook
+  `Failed`, e `WebInjector` / `HomeSectionsBridge` catturano tutto in `ExecuteAsync`: un'eccezione che esce da un
+  `BackgroundService` ferma l'avvio su 10.11 (.NET 9) e spegne Jellyfin su 12 (.NET 10, `StopHost`) (REVIEW.md HOOK-1).
 - **Plugin Pages** (GUID `5b6550fa-a014-4f4c-8a2c-59a43680ac6d`): 3.x `PluginInterface.RegisterPage(JObject)` con
   `{ id, url, displayText, icon, isEnabledAssembly, isEnabledClass, isEnabledMethod }`; 2.4.x senza `PluginInterface` (solo config.json).
 

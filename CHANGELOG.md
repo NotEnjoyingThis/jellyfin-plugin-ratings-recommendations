@@ -8,6 +8,16 @@ The section of each version is used for the GitHub Release notes and the `change
 
 ## [Unreleased]
 
+### Security
+- CSV import no longer matches, and CSV export no longer describes, items in libraries you cannot see or blocked by
+  parental control.
+- "Recommended for you" and "Watched, to rate" in Home Screen Sections only show your own rows (or any user's to an
+  administrator), also with Home Screen Sections versions older than 3.0.3.0.
+
+### Fixed
+- An unexpected error while registering with File Transformation, Home Screen Sections or Plugin Pages no longer stops
+  Jellyfin from starting (10.11) or shuts it down (12): the hook switches itself off and the settings page shows it.
+
 ## [1.0.0] - 2026-11-11
 
 First release. Requires Jellyfin 10.11.9+ or 12.0+.
