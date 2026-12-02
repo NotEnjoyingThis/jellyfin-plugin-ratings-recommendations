@@ -75,11 +75,11 @@ public static class SignalBuilder
             var when = fact.LastPlayedUtc ?? nowUtc;
             if (fact.Played)
             {
-                signals[fact.ItemId] = new UserRating { ItemId = fact.ItemId, Value = config.ImplicitWatchedValue, TimestampUtc = when };
+                signals[fact.ItemId] = new UserRating { ItemId = fact.ItemId, Value = config.ImplicitWatchedValue, TimestampUtc = when, IsWatchSignal = true };
             }
             else if (fact.Progress > 0 && fact.Progress < AbandonedProgress && fact.LastPlayedUtc is DateTime last && (nowUtc - last).TotalDays >= AbandonedIdleDays)
             {
-                signals[fact.ItemId] = new UserRating { ItemId = fact.ItemId, Value = config.ImplicitAbandonedValue, TimestampUtc = last };
+                signals[fact.ItemId] = new UserRating { ItemId = fact.ItemId, Value = config.ImplicitAbandonedValue, TimestampUtc = last, IsWatchSignal = true };
             }
         }
 

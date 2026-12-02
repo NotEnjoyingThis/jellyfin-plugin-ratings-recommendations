@@ -202,10 +202,11 @@ public static class RecommendationEngine
                 // Series ratings stay stored but are not used; seasons without a rating are left out.
                 return original.Where(r => !isSplitSeries(r.ItemId)).ToList();
             default:
-                // Both: a season uses its own rating, otherwise the rating of its series.
+                // Both: a season uses its own rating, otherwise the rating of its series. Watched/abandoned signals of
+                // the series are not ratings: seasons have their own, and copying "abandoned" would invent dislikes.
                 var result = original.Where(r => !isSplitSeries(r.ItemId)).ToList();
                 var ratedSeasons = result.Select(r => r.ItemId).ToHashSet();
-                foreach (var seriesRating in original.Where(r => isSplitSeries(r.ItemId)))
+                foreach (var seriesRating in original.Where(r => isSplitSeries(r.ItemId) && !r.IsWatchSignal))
                 {
                     foreach (var season in seasonsBySeries[seriesRating.ItemId].Where(s => !ratedSeasons.Contains(s.Id)))
                     {

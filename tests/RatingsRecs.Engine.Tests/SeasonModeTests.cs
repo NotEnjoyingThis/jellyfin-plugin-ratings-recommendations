@@ -264,4 +264,25 @@ public class SeasonModeTests
         Assert.True(tales.RawTaste > talesSeasonOnly.RawTaste);
         Assert.Equal(2, both.ExplicitRatingCount);
     }
+
+    // docs/REVIEW.md ENG-1: "abandoned"/"watched" on a series is not a rating: never copied onto its unstarted seasons.
+    [Fact]
+    public void BothMode_DoesNotCopyWatchSignalsOfTheSeriesOntoSeasons()
+    {
+        var (library, _) = MixedLibrary();
+        var settings = new EngineSettings { UseIdf = false, HalfLifeDays = 0 };
+        var ratings = new List<UserRating>
+        {
+            Rate("Heist", 3),
+            new() { ItemId = Id("Precinct"), Value = -0.5, TimestampUtc = Now, IsWatchSignal = true },
+        };
+
+        var both = RecommendationEngine.Recommend(new RecommendationRequest { Library = library, Ratings = ratings, UserKey = "u", NowUtc = Now, Mode = SeriesRatingMode.Both, Settings = settings });
+        var season = RecommendationEngine.Recommend(new RecommendationRequest { Library = library, Ratings = ratings, UserKey = "u", NowUtc = Now, Mode = SeriesRatingMode.Season, Settings = settings });
+
+        Assert.Equal(
+            season.Items.Single(i => i.ItemId == Id("Tales")).RawTaste,
+            both.Items.Single(i => i.ItemId == Id("Tales")).RawTaste,
+            9);
+    }
 }

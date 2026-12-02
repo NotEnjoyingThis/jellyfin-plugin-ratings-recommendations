@@ -25,4 +25,7 @@ public sealed record UserRating
 
     /// <summary>Gets a value indicating whether this is an explicit positive (Good/Amazing) rating.</summary>
     public bool IsLoved { get; init; }
+
+    /// <summary>Gets a value indicating whether this is an implicit "watched" or "abandoned" signal, not a rating.</summary>
+    public bool IsWatchSignal { get; init; }
 }
