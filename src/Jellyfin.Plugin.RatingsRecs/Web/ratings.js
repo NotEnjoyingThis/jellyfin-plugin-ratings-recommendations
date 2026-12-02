@@ -75,9 +75,29 @@
         seq: {},
         missingNoted: {},
         widgetCounter: 0,
-        openWidget: null
+        openWidget: null,
+        // Requests that ended empty, still computing or failed: not repeated on every DOM change (TV clocks change the
+        // DOM every second). Key -> time before which it is not requested again; cleared on viewshow.
+        waitUntil: {},
+        retries: {}
     };
 
+    function waiting(key) {
+        return (state.waitUntil[key] || 0) > Date.now();
+    }
+
+    // done: true = final (empty result), false = try again later (computing, error): after 5 s, then every 30 s.
+    function settle(key, done) {
+        if (done) {
+            state.waitUntil[key] = Infinity;
+            return;
+        }
+
+        var delay = state.retries[key] ? 30000 : 5000;
+        state.retries[key] = (state.retries[key] || 0) + 1;
+        state.waitUntil[key] = Date.now() + delay;
+        setTimeout(schedule, delay + 50);
+    }
     var hoverCapable = !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
 
     function log() {
@@ -283,7 +303,7 @@
 
     function loadRatings(ids) {
         ids.forEach(function (id) {
-            if (!Object.prototype.hasOwnProperty.call(state.ratings, id) && !state.pending[id]) {
+            if (!Object.prototype.hasOwnProperty.call(state.ratings, id) && !state.pending[id] && !waiting('r:' + id)) {
                 state.pending[id] = true;
                 queue[id] = true;
             }
@@ -315,7 +335,10 @@
             });
             batch.forEach(refreshItem);
         }, function (err) {
-            batch.forEach(function (id) { delete state.pending[id]; });
+            batch.forEach(function (id) {
+                delete state.pending[id];
+                state.waitUntil['r:' + id] = Date.now() + 60000;
+            });
             log('could not load ratings:', err && err.message);
         });
     }
@@ -1160,9 +1183,11 @@
         }
 
         var existing = container.querySelector('.rr-home-rows');
-        if (existing && existing.getAttribute('data-rr-user') === state.userId && !state.homeStale) {
+        if (!state.homeStale && ((existing && existing.getAttribute('data-rr-user') === state.userId) || waiting('home:' + state.userId))) {
             return;
         }
+
+        var homeKey = 'home:' + state.userId;
 
         state.homeStale = false;
         state.homeLoading = true;
@@ -1190,8 +1215,15 @@
             if (block.children.length) {
                 container.insertBefore(block, container.firstChild);
             }
+
+            if (results[0].Status === 'Computing') {
+                settle(homeKey, false);
+            } else if (!block.children.length) {
+                settle(homeKey, true);
+            }
         }, function (err) {
             state.homeLoading = false;
+            settle(homeKey, false);
             log('could not load the home rows:', err && err.message);
         });
     }
@@ -1246,7 +1278,7 @@
         }
 
         var itemId = idFromLocation();
-        if (!itemId || root.querySelector('.rr-similar-section[data-rr-item="' + itemId + '"]') || state.similarPending === itemId) {
+        if (!itemId || root.querySelector('.rr-similar-section[data-rr-item="' + itemId + '"]') || state.similarPending === itemId || waiting('similar:' + itemId)) {
             return;
         }
 
@@ -1271,6 +1303,7 @@
             }
 
             if (!response || !response.Items || !response.Items.length || idFromLocation() !== itemId) {
+                settle('similar:' + itemId, !response || response.Status !== 'Computing');
                 return;
             }
 
@@ -1286,6 +1319,7 @@
             }
         }).catch(function (err) {
             state.similarPending = null;
+            settle('similar:' + itemId, false);
             log('could not load similar items:', err && err.message);
         });
     }
@@ -1649,6 +1683,8 @@
             new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
             document.addEventListener('viewshow', function () {
                 state.homeStale = true;
+                state.waitUntil = {};
+                state.retries = {};
                 schedule();
             }, true);
             window.addEventListener('hashchange', schedule);
