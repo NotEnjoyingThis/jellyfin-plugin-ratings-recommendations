@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Jellyfin.Data.Enums;
 using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Plugin.RatingsRecs.Compat;
@@ -123,6 +124,29 @@ public sealed class FavoriteByPluginTests : IDisposable
         Assert.False(_userData.Data.IsFavorite);
     }
 
+    // docs/REVIEW-2.md B-3: "copy to seasons" follows the same rule as a rating given on the item's page.
+    [Fact]
+    public void CopiedAmazing_OwnsTheHeartItTurnedOnOnTheSeason()
+    {
+        var series = new MediaBrowser.Controller.Entities.TV.Series { Id = Guid.NewGuid(), Name = "Show" };
+        var season = new MediaBrowser.Controller.Entities.TV.Season { Id = Guid.NewGuid(), Name = "Season 1", SeriesId = series.Id };
+        var config = new FixedConfig();
+        config.Current.SeriesRatingMode = "Both";
+        var mirror = new NativeMirror(_userData, new SelfWriteGuard(), config, NullLogger<NativeMirror>.Instance);
+        var service = new RatingsService(_store, mirror, new ItemsLibrary(series, season), TimeProvider.System, config, NullLogger<RatingsService>.Instance);
+        _userData.Data.IsFavorite = true;
+        service.Set(_user, series.Id, RatingLevels.Amazing, out _);
+        _userData.Data.IsFavorite = false;
+
+        Assert.Equal(RatingOutcome.Ok, service.CopySeriesRatingToSeasons(_user, series.Id, out var copied));
+        Assert.Equal(1, copied);
+        Assert.True(_userData.Data.IsFavorite);
+
+        service.Remove(_user, season.Id);
+
+        Assert.False(_userData.Data.IsFavorite);
+    }
+
     [Fact]
     public void TheFlagSurvivesAReload()
     {
@@ -170,6 +194,20 @@ public sealed class FavoriteByPluginTests : IDisposable
         public bool IsVisible(BaseItem candidate, User user) => true;
 
         public IReadOnlyDictionary<Guid, IReadOnlyList<PersonInfo>> GetPeople(IReadOnlyList<BaseItem> items) => new Dictionary<Guid, IReadOnlyList<PersonInfo>>();
+
+        public IReadOnlyList<Guid> GetLibraryIds(BaseItem candidate) => [];
+    }
+
+    private sealed class ItemsLibrary(params BaseItem[] items) : ILibraryGateway
+    {
+        public BaseItem? GetItem(Guid id) => Array.Find(items, i => i.Id == id);
+
+        public IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null, bool withUserData = true)
+            => Array.FindAll(items, i => kinds.Contains(i.GetBaseItemKind()));
+
+        public bool IsVisible(BaseItem candidate, User user) => true;
+
+        public IReadOnlyDictionary<Guid, IReadOnlyList<PersonInfo>> GetPeople(IReadOnlyList<BaseItem> people) => new Dictionary<Guid, IReadOnlyList<PersonInfo>>();
 
         public IReadOnlyList<Guid> GetLibraryIds(BaseItem candidate) => [];
     }

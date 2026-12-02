@@ -348,12 +348,14 @@ public sealed class RatingsService
         {
             foreach (var season in seasons)
             {
-                if (_store.Get(user.Id, season.Id) is { IsExplicit: true })
+                var previous = _store.Get(user.Id, season.Id);
+                if (previous is { IsExplicit: true })
                 {
                     continue;
                 }
 
-                _store.SetExplicit(user.Id, season.Id, "Season", seriesRating.Value, seriesId);
+                // Same Favourite rule as a rating given on the season's page (docs/REVIEW-2.md B-3).
+                _store.SetExplicit(user.Id, season.Id, "Season", seriesRating.Value, seriesId, PluginOwnsFavorite(user, season, seriesRating.Value, previous));
                 _mirror.Apply(user, season, seriesRating.Value);
                 copied++;
             }
