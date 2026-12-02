@@ -4,4 +4,12 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: monthly
+      interval: weekly
+
+  # Test and analyzer packages. Jellyfin.* stay pinned on purpose: they set the minimum server version (targetAbi).
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: Jellyfin.*
