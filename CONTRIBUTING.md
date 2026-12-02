@@ -73,11 +73,14 @@ Status messages on the settings page come from the server log and stay in Englis
 tests, builds both zips (version `X.Y.Z.0`, reproducible), publishes the GitHub Release with the zips and their
 `.sha256` files, adds the two new entries on top of `manifest.json` (Jellyfin 12 first) with a bot commit on `main`,
 and finally downloads the zips again to check their MD5 against the manifest. Never edit `manifest.json` by hand.
-The workflow needs permission to push to `main` (allow GitHub Actions in the branch protection rules, if any).
+The workflow pushes to `main` with a normal push: the "Protect main" ruleset only blocks force pushes and deleting the
+branch. Workflows get read-only permissions by default; each job asks for what it needs.
 
-If the workflow fails after the Release was published (for example the manifest push was rejected), delete the
-Release but keep the tag, then re-run the workflow: `gh release delete vX.Y.Z --yes` and "Re-run all jobs". The new
-run fetches `main` again and builds the same zips.
+Releases are immutable: once published, a Release's files cannot be replaced, and its tag cannot be moved, deleted while
+the Release exists, or reused after deleting it. If the workflow fails after the Release was published (for example the
+manifest push was rejected), keep the Release and use "Re-run failed jobs": the run skips the existing Release, adds the
+manifest entries and checks the published zips against them. A Release with wrong contents is never fixed in place:
+publish the next patch version.
 
 After a release, check it like a new user would on two clean servers (ports 8821 and 8822, separate data folders):
 
