@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using MediaBrowser.Model.Dto;
 
 namespace Jellyfin.Plugin.RatingsRecs.Override;
 
@@ -63,6 +64,40 @@ public static class SuggestionsOverride
 
         kind = requested.Count == 1 ? (requested[0] == "movie" ? "Movie" : "Series") : null;
         return true;
+    }
+
+    /// <summary>
+    /// Reorders every category of <c>/Movies/Recommendations</c> by taste and drops the empty ones. Nothing is changed
+    /// unless every category could be reordered: on failure Jellyfin's original answer goes out intact (docs/REVIEW.md OVR-3).
+    /// </summary>
+    /// <param name="categories">Jellyfin's categories.</param>
+    /// <param name="reorder">Gives the new order of a category's item ids, or <c>null</c> when it cannot.</param>
+    /// <returns>The reordered categories, or <c>null</c> to keep Jellyfin's answer.</returns>
+    public static IReadOnlyList<RecommendationDto>? ReorderCategories(IEnumerable<RecommendationDto> categories, Func<IReadOnlyList<Guid>, IReadOnlyList<Guid>?> reorder)
+    {
+        ArgumentNullException.ThrowIfNull(categories);
+        ArgumentNullException.ThrowIfNull(reorder);
+        var list = categories.ToList();
+        var reordered = new List<BaseItemDto[]>(list.Count);
+        foreach (var category in list)
+        {
+            var items = category.Items ?? [];
+            var order = reorder(items.Select(i => i.Id).ToList());
+            if (order is null)
+            {
+                return null;
+            }
+
+            var byId = items.GroupBy(i => i.Id).ToDictionary(g => g.Key, g => g.First());
+            reordered.Add(order.Select(id => byId[id]).ToArray());
+        }
+
+        for (var i = 0; i < list.Count; i++)
+        {
+            list[i].Items = reordered[i];
+        }
+
+        return list.Where(c => c.Items is { Count: > 0 }).ToList();
     }
 
     private static List<string> Values(IEnumerable<string?> raw) => raw

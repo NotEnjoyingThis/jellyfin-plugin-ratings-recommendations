@@ -119,21 +119,7 @@ public sealed class SuggestionsOverrideFilter : IAsyncResultFilter
 
         if (target == OverrideTarget.MovieRecommendations && value is IEnumerable<RecommendationDto> categories)
         {
-            var list = categories.ToList();
-            foreach (var category in list)
-            {
-                var items = category.Items ?? [];
-                var order = _presenter.ReorderByTaste(user, items.Select(i => i.Id).ToList());
-                if (order is null)
-                {
-                    return null;
-                }
-
-                var byId = items.GroupBy(i => i.Id).ToDictionary(g => g.Key, g => g.First());
-                category.Items = order.Select(id => byId[id]).ToArray();
-            }
-
-            return list.Where(c => c.Items is { Count: > 0 }).ToList();
+            return SuggestionsOverride.ReorderCategories(categories, ids => _presenter.ReorderByTaste(user, ids));
         }
 
         return null;

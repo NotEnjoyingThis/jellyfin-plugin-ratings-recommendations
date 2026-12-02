@@ -1,4 +1,8 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using Jellyfin.Plugin.RatingsRecs.Override;
+using MediaBrowser.Model.Dto;
 using Xunit;
 
 namespace RatingsRecs.Plugin.Tests;
@@ -47,5 +51,33 @@ public class SuggestionsOverrideTests
 
         Assert.Equal(replace, ok);
         Assert.Equal(kind, result);
+    }
+
+    // docs/REVIEW.md OVR-3: a failure on a later category leaves the earlier ones as Jellyfin built them.
+    [Fact]
+    public void ReorderFailure_LeavesEveryCategoryIntact()
+    {
+        var first = new RecommendationDto { Items = [new BaseItemDto { Id = Guid.NewGuid() }, new BaseItemDto { Id = Guid.NewGuid() }] };
+        var second = new RecommendationDto { Items = [new BaseItemDto { Id = Guid.NewGuid() }] };
+        var originalFirst = first.Items.Select(i => i.Id).ToList();
+        var calls = 0;
+
+        var result = SuggestionsOverride.ReorderCategories([first, second], ids => ++calls == 1 ? ids.Reverse().ToList() : null);
+
+        Assert.Null(result);
+        Assert.Equal(originalFirst, first.Items.Select(i => i.Id));
+    }
+
+    [Fact]
+    public void Reorder_AppliesTheOrderAndDropsEmptyCategories()
+    {
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+        var full = new RecommendationDto { Items = [new BaseItemDto { Id = a }, new BaseItemDto { Id = b }] };
+        var emptied = new RecommendationDto { Items = [new BaseItemDto { Id = Guid.NewGuid() }] };
+
+        var result = SuggestionsOverride.ReorderCategories([full, emptied], ids => ids.Count == 2 ? new List<Guid> { b, a } : new List<Guid>());
+
+        Assert.Equal(new[] { b, a }, Assert.Single(result!).Items.Select(i => i.Id));
     }
 }
