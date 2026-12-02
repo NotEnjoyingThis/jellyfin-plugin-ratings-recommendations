@@ -110,8 +110,11 @@
         }
     }
 
+    // Ids come from the page (data-id, URL): anything that is not a Jellyfin GUID is ignored, so markup inside an
+    // item overview can never reach a request URL (docs/REVIEW.md WEB-1).
     function normId(id) {
-        return String(id || '').replace(/-/g, '').toLowerCase();
+        var value = String(id || '').replace(/-/g, '').toLowerCase();
+        return /^[0-9a-f]{32}$/.test(value) ? value : '';
     }
 
     /* ---------- i18n ---------- */
@@ -449,7 +452,10 @@
     function refreshItem(itemId) {
         var widgets = document.querySelectorAll('.rr-rating[data-rr-item="' + itemId + '"]');
         for (var i = 0; i < widgets.length; i++) {
-            render(widgets[i]);
+            // Only our own widgets: a look-alike element from an item overview has no bar (docs/REVIEW.md WEB-1).
+            if (widgets[i].__rrBar) {
+                render(widgets[i]);
+            }
         }
 
         var cards = document.querySelectorAll('[data-rr-card="' + itemId + '"]');
@@ -776,17 +782,20 @@
         });
     }
 
+    // Our own elements by reference, never by id: an item overview may contain an element with the same id (WEB-1).
+    var liveEl = null;
+    var toastEl = null;
+
+    // Created empty at start-up: a live region filled at the moment it is created is often not read (A11Y-3).
     function liveRegion() {
-        var region = document.getElementById('rr-live');
-        if (!region) {
-            region = document.createElement('div');
-            region.id = 'rr-live';
-            region.className = 'rr-sr-only';
-            region.setAttribute('aria-live', 'polite');
-            document.body.appendChild(region);
+        if (!liveEl || !document.body.contains(liveEl)) {
+            liveEl = document.createElement('div');
+            liveEl.className = 'rr-sr-only';
+            liveEl.setAttribute('aria-live', 'polite');
+            document.body.appendChild(liveEl);
         }
 
-        return region;
+        return liveEl;
     }
 
     function announce(text) {
@@ -794,18 +803,18 @@
     }
 
     function toast(text, ok) {
-        var el = document.getElementById('rr-toast');
-        if (!el) {
-            el = document.createElement('div');
-            el.id = 'rr-toast';
-            el.className = 'rr-toast';
-            el.setAttribute('role', 'alert');
-            document.body.appendChild(el);
+        if (!toastEl || !document.body.contains(toastEl)) {
+            toastEl = document.createElement('div');
+            toastEl.className = 'rr-toast';
+            toastEl.setAttribute('role', 'alert');
+            document.body.appendChild(toastEl);
         }
 
-        el.textContent = text;
+        var el = toastEl;
         el.classList.toggle('rr-toast-ok', !!ok);
+        // Visible first, then the text: screen readers announce the alert when its content changes (A11Y-3).
         el.classList.add('rr-toast-show');
+        el.textContent = text;
         clearTimeout(el.__rrTimer);
         el.__rrTimer = setTimeout(function () { el.classList.remove('rr-toast-show'); }, 5000);
     }
@@ -996,6 +1005,10 @@
             }
 
             var itemId = normId(card.getAttribute('data-id'));
+            if (!itemId) {
+                continue;
+            }
+
             if (card.getAttribute('data-rr-card') !== itemId) {
                 card.setAttribute('data-rr-card', itemId);
             }
@@ -1520,8 +1533,15 @@
             return;
         }
 
-        // The "not found" view is <div id="fallbackPage" class="page ..."> in 10.11 and 12 (both layouts).
-        var host = document.querySelector('#fallbackPage:not(.hide), .fallbackPage:not(.hide)');
+        // The "not found" view is <div id="fallbackPage" class="page ..."> in 10.11 and 12 (both layouts). Pages kept
+        // hidden by jellyfin-web (inside .hide) are skipped: one of them may carry a look-alike element (WEB-1).
+        var host = null;
+        var candidates = document.querySelectorAll('#fallbackPage, .fallbackPage');
+        for (var c = 0; c < candidates.length && !host; c++) {
+            if (!candidates[c].closest('.hide')) {
+                host = candidates[c];
+            }
+        }
         if (!host && root && root.classList && root.classList.contains('page')) {
             host = root;
         }
@@ -1680,6 +1700,7 @@
     function start() {
         try {
             ensureStylesheet();
+            liveRegion();
             new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
             document.addEventListener('viewshow', function () {
                 state.homeStale = true;
