@@ -76,10 +76,12 @@ scripts/                           release.mjs (+ tests: node --test scripts/rel
 - `manifest.json` is only modified by the release pipeline; jf12 entry always before jf10.11 for the same version.
 
 ## Current status
-- **v1.0.0 released** (2026-11-11): GitHub Release + `manifest.json` updated by the workflow. Install from the catalog on
-  clean servers passed (`clean-10.11` :8821, `clean-12` :8822). Left from the M6 acceptance test: a v1.0.1 test release
-  showing as an update.
+- **v1.0.1 released** (2026-12-02; v1.0.0 on 2026-11-11): GitHub Release + `manifest.json` updated by the workflow.
+  M6 acceptance done: install from the catalog and the 1.0.0 → 1.0.1 update passed on clean servers (`clean-10.11` :8821,
+  `clean-12` :8822). Review fixes (docs/REVIEW.md, git-excluded) are in 1.0.1.
   New releases: CONTRIBUTING → Releases (CHANGELOG section, push `main`, tag). Push and tag only when the user asks.
+  Releases are immutable (a tag can never be reused: fix with the next patch); "Protect main" ruleset blocks force push
+  and deletion; workflows default to read-only tokens.
 - M6: 10.11 override (`Override/`, registered only in the 10.11 build), `Compatibility` hook, settings page texts in
   `Web/i18n/config-<lang>.json`, release tooling in `scripts/release.mjs` + `.github/workflows/release.yml`.
 - Before 1.0 (NOTES deviations 43–45): ratings are given **only on the item page**; cards show a read-only badge on rated
