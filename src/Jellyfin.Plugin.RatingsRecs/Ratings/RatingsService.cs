@@ -365,13 +365,7 @@ public sealed class RatingsService
     private static string? ProviderId(BaseItem? item, string key)
         => item?.ProviderIds is { } ids && ids.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value : null;
 
-    private static string TypeName(BaseItem item) => item.GetBaseItemKind() switch
-    {
-        BaseItemKind.Movie => "Movie",
-        BaseItemKind.Series => "Series",
-        BaseItemKind.Season => "Season",
-        _ => string.Empty,
-    };
+    private static string? TypeName(BaseItem item) => RateableItems.GetItemType(item, SeriesRatingMode.Both);
 
     private object Gate(Guid userId) => _gates.GetOrAdd(userId, _ => new object());
 
