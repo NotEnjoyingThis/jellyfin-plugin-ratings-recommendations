@@ -19,6 +19,14 @@ public interface ILibraryGateway
     BaseItem? GetItem(Guid id);
 
     /// <summary>
+    /// Tells whether a user can see an item (library access and parental control).
+    /// </summary>
+    /// <param name="item">The item.</param>
+    /// <param name="user">The user.</param>
+    /// <returns><c>true</c> if the item is visible to the user.</returns>
+    bool IsVisible(BaseItem item, User user);
+
+    /// <summary>
     /// Gets items of the given kinds, optionally restricted to what a user can access.
     /// </summary>
     /// <param name="user">The user whose library access and parental control apply, or <c>null</c> for all items.</param>

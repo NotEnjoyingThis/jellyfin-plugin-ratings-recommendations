@@ -162,16 +162,18 @@ public sealed class RatingsService
 
     /// <summary>
     /// Exports a user's ratings as CSV, with descriptive columns to re-match items elsewhere.
+    /// Items the user can no longer see keep their rating but get no descriptive columns.
     /// </summary>
-    /// <param name="userId">The user.</param>
+    /// <param name="user">The user.</param>
     /// <returns>CSV text.</returns>
-    public string ExportCsv(Guid userId)
+    public string ExportCsv(User user)
     {
-        var rows = _store.GetAll(userId)
+        ArgumentNullException.ThrowIfNull(user);
+        var rows = _store.GetAll(user.Id)
             .OrderBy(e => e.CreatedUtc)
             .Select(e =>
             {
-                var item = _library.GetItem(e.ItemId);
+                var item = FindVisible(user, e.ItemId);
                 return new RatingCsvRow
                 {
                     Entry = e,
@@ -196,14 +198,14 @@ public sealed class RatingsService
     {
         ArgumentNullException.ThrowIfNull(user);
         var parsed = RatingsCsv.Parse(csv);
-        var matcher = new Lazy<ItemMatcher>(() => new ItemMatcher(_library.GetItems(null, MatchableKinds)));
+        var matcher = new Lazy<ItemMatcher>(() => new ItemMatcher(_library.GetItems(user, MatchableKinds)));
         var now = _clock.GetUtcNow().UtcDateTime;
         var matched = new List<RatingEntry>();
         var unmatched = new List<string>();
 
         foreach (var row in parsed.Rows)
         {
-            var item = row.Entry.ItemId != Guid.Empty ? _library.GetItem(row.Entry.ItemId) : null;
+            var item = row.Entry.ItemId != Guid.Empty ? FindVisible(user, row.Entry.ItemId) : null;
             if (item is not null && !string.Equals(TypeName(item), row.Entry.ItemType, StringComparison.Ordinal))
             {
                 item = null;
@@ -318,7 +320,7 @@ public sealed class RatingsService
     private BaseItem? FindVisible(User user, Guid itemId)
     {
         var item = _library.GetItem(itemId);
-        return item is not null && item.IsVisibleStandalone(user) ? item : null;
+        return item is not null && _library.IsVisible(item, user) ? item : null;
     }
 
     private sealed class ItemMatcher

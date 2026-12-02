@@ -31,6 +31,13 @@ public sealed class JellyfinLibraryGateway : ILibraryGateway
     public BaseItem? GetItem(Guid id) => _libraryManager.GetItemById(id);
 
     /// <inheritdoc />
+    public bool IsVisible(BaseItem item, User user)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return item.IsVisibleStandalone(user);
+    }
+
+    /// <inheritdoc />
     public IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null)
     {
         var query = new InternalItemsQuery(user)

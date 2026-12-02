@@ -162,7 +162,7 @@ public class RatingsController : ControllerBase
             return error!;
         }
 
-        var csv = _ratings.ExportCsv(user.Id);
+        var csv = _ratings.ExportCsv(user);
         var fileName = string.Format(CultureInfo.InvariantCulture, "ratings-{0}-{1:yyyyMMdd}.csv", SafeFileName(user.Username), DateTime.UtcNow);
         return File(Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", fileName);
     }
