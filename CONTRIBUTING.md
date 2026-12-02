@@ -88,4 +88,8 @@ After a release, check it like a new user would on two clean servers (ports 8821
 
 (the same with `clean-12`). The plugin comes from the published manifest, never from the working tree.
 
+To check a published zip, compare its SHA-256 with the `.sha256` file of the Release (`Get-FileHash` or `sha256sum`).
+Zips rebuilt locally are reproducible only with the same tools as the workflow (`build.sh` on Ubuntu 24.04, the SDK of
+`global.json`); `build.ps1` packs the same files with a different zip writer, so its checksums differ.
+
 The helpers are in `scripts/release.mjs` (Node, no dependencies); `node --test scripts/release.test.mjs` runs their tests.
