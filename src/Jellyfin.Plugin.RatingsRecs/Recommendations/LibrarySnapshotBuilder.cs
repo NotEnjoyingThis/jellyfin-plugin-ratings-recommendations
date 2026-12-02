@@ -69,6 +69,7 @@ public sealed class LibrarySnapshotBuilder
             facts.Add(new PlaybackFact(movie.Id, true, 1, _userData.Get(user, movie)?.LastPlayedDate));
         }
 
+        var startedMovieIds = new HashSet<Guid>();
         foreach (var movie in _library.GetItems(user, [BaseItemKind.Movie], isResumable: true))
         {
             var data = _userData.Get(user, movie);
@@ -77,6 +78,7 @@ public sealed class LibrarySnapshotBuilder
                 continue;
             }
 
+            startedMovieIds.Add(movie.Id);
             facts.Add(new PlaybackFact(movie.Id, false, (double)data.PlaybackPositionTicks / movie.RunTimeTicks.Value, data.LastPlayedDate));
         }
 
@@ -111,8 +113,9 @@ public sealed class LibrarySnapshotBuilder
                 Year = item.ProductionYear,
                 CommunityRating = item.CommunityRating,
 
-                // "Not watched": movies not played; series with no episode watched (docs/DESIGN.md section 5.3).
-                Played = kind == "Series" ? startedSeries.Contains(item.Id) || playedSeries.Contains(item.Id) : playedMovieIds.Contains(item.Id),
+                // "Not watched": movies neither played nor started (already in "Continue watching", docs/REVIEW.md ENG-6);
+                // series with no episode watched (docs/DESIGN.md section 5.3).
+                Played = kind == "Series" ? startedSeries.Contains(item.Id) || playedSeries.Contains(item.Id) : playedMovieIds.Contains(item.Id) || startedMovieIds.Contains(item.Id),
                 IsAnthology = kind == "Series" && IsAnthology(item),
             });
         }

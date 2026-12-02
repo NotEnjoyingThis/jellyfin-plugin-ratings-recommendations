@@ -40,6 +40,17 @@ public class SnapshotQueryTests
         Assert.DoesNotContain(userData.Read, item => library.Light.Contains(item));
     }
 
+    // docs/REVIEW.md ENG-6: a movie already started is not a candidate, like a series with an episode watched.
+    [Fact]
+    public void StartedMovie_IsNotACandidate()
+    {
+        var user = new User("viewer", "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider", "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider");
+
+        var snapshot = new LibrarySnapshotBuilder(new RecordingLibrary { ResumableOnly = true }, new RecordingUserData()).Build(user, false, new EngineSettings());
+
+        Assert.True(snapshot.Items.Single(i => i.Id == MovieId).Played);
+    }
+
     private sealed record Call(BaseItemKind[] Kinds, bool Filtered, bool WithUserData);
 
     private sealed class RecordingLibrary : ILibraryGateway
@@ -48,11 +59,19 @@ public class SnapshotQueryTests
 
         public HashSet<BaseItem> Light { get; } = new(ReferenceEqualityComparer.Instance);
 
+        // The movie is only in progress: not returned by the "played" query.
+        public bool ResumableOnly { get; init; }
+
         public BaseItem? GetItem(Guid id) => null;
 
         public IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null, bool withUserData = true)
         {
             Calls.Add(new Call(kinds.ToArray(), isFavorite is not null || isPlayed is not null || isResumable is not null, withUserData));
+            if (ResumableOnly && isPlayed == true)
+            {
+                return [];
+            }
+
             var items = new List<BaseItem>();
             foreach (var kind in kinds)
             {
