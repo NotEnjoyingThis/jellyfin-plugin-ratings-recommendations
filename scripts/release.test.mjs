@@ -69,6 +69,11 @@ test('new versions go on top, Jellyfin 12 first, old versions are kept', () => {
     assert.equal(first.timestamp, 't2');
 });
 
+test('only the lowest build may target a minor version', () => {
+    const risky = [{ id: 'jf10.11', targetAbi: '10.11.9.0' }, { id: 'jf12', targetAbi: '12.2.0.0' }];
+    assert.throws(() => addVersions(manifest(), { tag: 'v1.1.0', repo: 'o/r', timestamp: 't', changelog: 'c', builds: risky, checksums: checksums('1.1.0.0') }), /12\.0\.0\.0/);
+});
+
 test('the same version cannot be added twice, and checksums are required', () => {
     const m = manifest();
     addVersions(m, { tag: 'v1.0.0', repo: 'o/r', timestamp: 't', changelog: 'c', builds, checksums: checksums('1.0.0.0') });

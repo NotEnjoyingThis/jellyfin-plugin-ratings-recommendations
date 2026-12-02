@@ -86,6 +86,17 @@ export function addVersions(manifest, { tag, repo, timestamp, changelog, builds,
         throw new Error('manifest.json must be an array with exactly one plugin');
     }
 
+    // Jellyfin offers every entry with targetAbi <= its version, newest plugin version first. If a build other than the
+    // lowest asked for more than <major>.0.0.0, servers of that major below it would get the lower build's zip as an
+    // update (docs/REVIEW.md PIPE-5).
+    const byAbi = [...builds].sort((a, b) => compareVersions(a.targetAbi, b.targetAbi));
+    for (const build of byAbi.slice(1)) {
+        const major = build.targetAbi.split('.')[0];
+        if (build.targetAbi !== `${major}.0.0.0`) {
+            throw new Error(`targetAbi ${build.targetAbi} of ${build.id} must be ${major}.0.0.0: only the lowest build may target a minor version`);
+        }
+    }
+
     const entry = manifest[0];
     entry.versions = entry.versions || [];
     const added = [...builds]
