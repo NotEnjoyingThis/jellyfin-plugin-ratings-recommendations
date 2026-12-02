@@ -104,7 +104,7 @@ public sealed class SuggestionsOverrideFilter : IAsyncResultFilter
 
         if (target == OverrideTarget.Suggestions && value is QueryResult<BaseItemDto>)
         {
-            if (!SuggestionsOverride.TryGetKind(context.Request.Query["type"].ToArray(), out var kind))
+            if (!SuggestionsOverride.TryGetKind(context.Request.Query["type"].ToArray(), context.Request.Query["mediaType"].ToArray(), out var kind))
             {
                 return null;
             }
