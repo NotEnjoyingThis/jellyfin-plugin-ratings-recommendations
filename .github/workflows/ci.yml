@@ -38,6 +38,9 @@ jobs:
       - name: Test the release scripts
         run: node --test scripts/release.test.mjs
 
+      - name: Test the web client script
+        run: node --test tests/web/ratings.test.cjs
+
       - name: Check formatting
         run: dotnet format Jellyfin.Plugin.RatingsRecommendations.sln --verify-no-changes --no-restore
 

@@ -14,6 +14,7 @@ Thanks for helping! Issues and pull requests are welcome in English or Italian.
 ```bash
 dotnet build Jellyfin.Plugin.RatingsRecommendations.sln -c Release   # builds net9.0 (Jellyfin 10.11) and net10.0 (Jellyfin 12)
 dotnet test Jellyfin.Plugin.RatingsRecommendations.sln -c Release
+node --test tests/web/ratings.test.cjs                              # web client script (ratings.js) on a minimal DOM
 dotnet format Jellyfin.Plugin.RatingsRecommendations.sln --verify-no-changes
 ./build.ps1   # or ./build.sh: zips in artifacts/
 ```

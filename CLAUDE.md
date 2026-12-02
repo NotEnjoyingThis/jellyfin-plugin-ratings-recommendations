@@ -57,6 +57,7 @@ src/RatingsRecs.Engine/            pure engine (DTO in, ranking + explanations o
 src/Jellyfin.Plugin.RatingsRecs/   Plugin, ServiceRegistrator, Compat/, Configuration/configPage.html, Web/ratings.js|css
 tests/RatingsRecs.Engine.Tests/    xUnit, engine
 tests/RatingsRecs.Plugin.Tests/    xUnit, integration (store, API)
+tests/web/                         node --test tests/web/ratings.test.cjs (ratings.js on a minimal DOM, no deps)
 docker/                            compose files + scripts for the test servers
 assets/                            logo.png (render-logo.ps1)
 .github/                           ci.yml, release.yml (tag vX.Y.Z), issue/PR templates

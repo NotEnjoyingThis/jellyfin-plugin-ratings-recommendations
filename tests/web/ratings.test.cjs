@@ -1,0 +1,217 @@
+'use strict';
+// Web client tests (node --test tests/web): Web/ratings.js runs in a fresh vm context per test, on tests/web/minidom.cjs
+// with a mocked ApiClient and fetch. Covers docs/REVIEW.md A11Y-1 (popup focus) and WEB-2 (no request storms).
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { createDom } = require('./minidom.cjs');
+
+const WEB = path.join(__dirname, '..', '..', 'src', 'Jellyfin.Plugin.RatingsRecs', 'Web');
+const SCRIPT = fs.readFileSync(path.join(WEB, 'ratings.js'), 'utf8');
+const EXPOSE = 'window.__ratingsRecs = { version: BOOT.version, scan: scan };';
+const STRINGS = { en: JSON.parse(fs.readFileSync(path.join(WEB, 'i18n', 'en.json'), 'utf8')) };
+const USER = 'cccccccccccccccccccccccccccccccc';
+const ITEM = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+const PREFS = { seriesMode: 'Series', canChooseSeriesMode: true, defaultSeriesMode: 'Series', userSeriesMode: null };
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Starts the script on a page. route(method, url) -> { status, body } answers the plugin API.
+function load(t, { hash, page, route, hover = true }) {
+    assert.ok(SCRIPT.includes(EXPOSE), 'ratings.js no longer exposes window.__ratingsRecs as the tests expect');
+    const { document, MutationObserver, fragment } = createDom();
+    const requests = [];
+    const timers = new Set();
+    const windowListeners = {};
+    const sandbox = {
+        document,
+        MutationObserver,
+        console: { info() {}, log() {}, warn() {}, error() {} },
+        navigator: { language: 'en' },
+        innerWidth: 1280,
+        location: { hash, search: '', pathname: '/web/' },
+        matchMedia: () => ({ matches: hover }),
+        addEventListener: (type, fn) => { (windowListeners[type] = windowListeners[type] || []).push(fn); },
+        setTimeout: (fn, ms) => { const id = setTimeout(() => { timers.delete(id); fn(); }, ms); timers.add(id); return id; },
+        clearTimeout: (id) => { clearTimeout(id); timers.delete(id); },
+        fetch: (url, init) => {
+            const method = (init && init.method) || 'GET';
+            requests.push({ method, url });
+            const r = (/RatingsRecs\/Preferences$/.test(url) ? { status: 200, body: PREFS } : route(method, url)) || { status: 404, body: null };
+            return Promise.resolve({ ok: r.status >= 200 && r.status < 300, status: r.status, json: () => Promise.resolve(r.body) });
+        },
+        ApiClient: {
+            accessToken: () => 'token',
+            getCurrentUserId: () => USER,
+            getUrl: (p) => 'http://server/' + p,
+            serverId: () => 'server1',
+            getItem: () => Promise.resolve({ Type: 'Movie' }),
+            getScaledImageUrl: (id) => 'http://server/Items/' + id + '/Images/Primary',
+        },
+        RatingsRecsBootstrap: { version: '1.0.0.0', enabled: true, levelNames: {}, strings: STRINGS, homeRows: 'script', homeRowSize: 20, similarRow: true, similarRowSize: 12, menuEntry: true },
+    };
+    sandbox.window = sandbox;
+    t.after(() => { timers.forEach((id) => clearTimeout(id)); timers.clear(); });
+
+    document.body.appendChild(fragment('<div class="skinHeader"><h3 class="pageTitle">x</h3></div>'));
+    const pages = fragment('<div class="mainAnimatedPages"></div>');
+    document.body.appendChild(pages);
+    pages.appendChild(fragment(page));
+
+    vm.createContext(sandbox);
+    vm.runInContext(SCRIPT.replace(EXPOSE, 'window.__ratingsRecs = { version: BOOT.version, scan: scan, state: state };'), sandbox, { filename: 'ratings.js' });
+    return {
+        document,
+        fragment,
+        requests,
+        state: sandbox.__ratingsRecs.state,
+        count: (re) => requests.filter((r) => re.test(r.url)).length,
+        fireWindow: (type) => (windowListeners[type] || []).forEach((fn) => fn({ type })),
+    };
+}
+
+async function until(check, ms = 2000) {
+    const end = Date.now() + ms;
+    while (!check()) {
+        if (Date.now() > end) {
+            assert.fail('timed out waiting for the page');
+        }
+
+        await sleep(20);
+    }
+}
+
+// Changes the page every `ms`, like the TV layout clock (outside the header and the now-playing bar).
+function ticker(t, env, ms) {
+    const node = env.fragment('<div class="tvClock"></div>');
+    env.document.body.appendChild(node);
+    let n = 0;
+    const id = setInterval(() => { node.textContent = String(n++); }, ms);
+    t.after(() => clearInterval(id));
+    return id;
+}
+
+/* ---------- A11Y-1: the rating popup keeps the focus order ---------- */
+
+const DETAIL_PAGE = '<div class="page itemDetailPage"><div class="detailPagePrimaryContainer"><div class="mainDetailButtons">'
+    + '<button is="emby-ratingbutton" class="btnUserRating detailButton" data-id="' + ITEM + '" data-isfavorite="false"></button>'
+    + '<button class="btnMore detailButton"></button></div></div><div class="detailPageContent"></div></div>';
+
+function detailRoute(method, url) {
+    if (/RatingsRecs\/Ratings\?itemIds=/.test(url)) { return { status: 200, body: [] }; }
+    if (/RatingsRecs\/Ratings\//.test(url) && method === 'PUT') { return { status: 200, body: { itemId: ITEM, value: 1 } }; }
+    if (/RatingsRecs\/Similar\//.test(url)) { return { status: 200, body: { Items: [] } }; }
+    return null;
+}
+
+async function detail(t, options) {
+    const env = load(t, Object.assign({ hash: '#/details?id=' + ITEM + '&serverId=server1', page: DETAIL_PAGE, route: detailRoute }, options));
+    await until(() => env.document.querySelector('.mainDetailButtons .rr-rating .rr-toggle'));
+    const root = env.document.querySelector('.mainDetailButtons .rr-rating');
+    return { env, root, toggle: root.querySelector('.rr-toggle'), bar: root.__rrBar };
+}
+
+const isOpen = (w) => !w.bar.hidden && w.env.document.body.contains(w.bar) && !w.root.contains(w.bar);
+const isClosed = (w) => w.bar.hidden && w.root.contains(w.bar);
+const focused = (w) => w.env.document.activeElement;
+
+test('A11Y-1: a keyboard click opens the popup with the focus on a level', async (t) => {
+    const w = await detail(t);
+    w.toggle.focus();
+    w.toggle.dispatchEvent({ type: 'click', detail: 0 });
+    assert.ok(isOpen(w));
+    assert.equal(w.toggle.getAttribute('aria-expanded'), 'true');
+    assert.ok(focused(w).classList.contains('rr-level'));
+    assert.ok(w.bar.contains(focused(w)));
+});
+
+test('A11Y-1: Tab and Escape close the popup and give the focus back to the toggle', async (t) => {
+    const w = await detail(t);
+    for (const key of ['Tab', 'Escape']) {
+        w.toggle.focus();
+        w.toggle.dispatchEvent({ type: 'click', detail: 0 });
+        focused(w).dispatchEvent({ type: 'keydown', key });
+        assert.ok(isClosed(w), key + ' closes the popup');
+        assert.equal(focused(w), w.toggle, key + ' leaves the focus on the toggle');
+        assert.equal(w.toggle.getAttribute('aria-expanded'), 'false');
+    }
+});
+
+test('A11Y-1: choosing a level with the mouse while the focus is inside returns it to the toggle', async (t) => {
+    const w = await detail(t);
+    w.toggle.focus();
+    w.toggle.dispatchEvent({ type: 'click', detail: 0 });
+    const good = w.bar.querySelector('.rr-level[data-value="1"]');
+    good.focus();
+    good.dispatchEvent({ type: 'click', detail: 1 });
+    assert.ok(isClosed(w));
+    assert.equal(focused(w), w.toggle, 'focus must not fall to the end of <body>');
+    await until(() => w.env.requests.some((r) => r.method === 'PUT'));
+});
+
+test('A11Y-1: arrow keys move the focus between levels without leaving the popup', async (t) => {
+    const w = await detail(t);
+    w.toggle.dispatchEvent({ type: 'click', detail: 0 });
+    const levels = w.bar.querySelectorAll('.rr-level');
+    assert.equal(focused(w), levels[0]);
+    focused(w).dispatchEvent({ type: 'keydown', key: 'ArrowRight' });
+    assert.equal(focused(w), levels[1]);
+    assert.equal(levels[1].tabIndex, 0);
+    assert.equal(levels[0].tabIndex, -1);
+    focused(w).dispatchEvent({ type: 'keydown', key: 'End' });
+    assert.equal(focused(w), levels[3]);
+    assert.ok(isOpen(w));
+});
+
+test('A11Y-1: on a touch screen a tap opens the popup with the focus on a level', async (t) => {
+    const w = await detail(t, { hover: false });
+    w.toggle.dispatchEvent({ type: 'click', detail: 1 });
+    assert.ok(isOpen(w));
+    assert.ok(w.bar.contains(focused(w)), 'a screen reader user needs the focus inside the popup');
+});
+
+test('A11Y-1: scrolling keeps the popup open while it holds the focus, and closes it otherwise', async (t) => {
+    const w = await detail(t);
+    w.toggle.dispatchEvent({ type: 'click', detail: 0 });
+    w.env.fireWindow('scroll');
+    assert.ok(isOpen(w), 'a screen reader scrolling to the focused level must not close the popup');
+
+    focused(w).dispatchEvent({ type: 'keydown', key: 'Escape' });
+    w.toggle.dispatchEvent({ type: 'click', detail: 1 });
+    assert.ok(isOpen(w), 'mouse click opens without moving the focus');
+    w.env.document.body.focus();
+    w.env.fireWindow('scroll');
+    assert.ok(isClosed(w));
+});
+
+/* ---------- WEB-2: empty or failed answers are not requested again on every DOM change ---------- */
+
+const HOME_PAGE = '<div class="page homePage"><div class="homeSectionsContainer"><div class="verticalSection section0"></div></div></div>';
+const SIMILAR_PAGE = '<div class="page itemDetailPage"><div class="detailPageContent"><div id="similarCollapsible" class="verticalSection"></div></div></div>';
+
+for (const [name, status, body] of [['empty', 200, { Items: [], Status: 'Ready' }], ['failed', 500, null], ['computing', 200, { Items: [], Status: 'Computing' }]]) {
+    test('WEB-2: home rows with a ' + name + ' answer are requested once while the page keeps changing', async (t) => {
+        const env = load(t, { hash: '#/home', page: HOME_PAGE, route: (m, u) => (/Recommendations|RateThese/.test(u) ? { status, body } : null) });
+        await until(() => env.count(/RatingsRecs\/Recommendations/) > 0);
+        ticker(t, env, 40);
+        await sleep(1200);
+        assert.equal(env.count(/RatingsRecs\/Recommendations/), 1);
+    });
+
+    test('WEB-2: the similar row with a ' + name + ' answer is requested once while the page keeps changing', async (t) => {
+        const env = load(t, { hash: '#/details?id=' + ITEM + '&serverId=server1', page: SIMILAR_PAGE, route: (m, u) => (/RatingsRecs\/Similar\//.test(u) ? { status, body } : null) });
+        await until(() => env.count(/RatingsRecs\/Similar\//) > 0);
+        ticker(t, env, 40);
+        await sleep(1200);
+        assert.equal(env.count(/RatingsRecs\/Similar\//), 1);
+    });
+}
+
+test('WEB-2: a failed answer is requested again after the back-off', { timeout: 15000 }, async (t) => {
+    const env = load(t, { hash: '#/details?id=' + ITEM + '&serverId=server1', page: SIMILAR_PAGE, route: (m, u) => (/RatingsRecs\/Similar\//.test(u) ? { status: 500, body: null } : null) });
+    await until(() => env.count(/RatingsRecs\/Similar\//) > 0);
+    await until(() => env.count(/RatingsRecs\/Similar\//) > 1, 7000);
+    assert.equal(env.count(/RatingsRecs\/Similar\//), 2);
+});
