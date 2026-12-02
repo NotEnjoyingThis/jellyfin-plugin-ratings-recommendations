@@ -9,6 +9,7 @@ using Jellyfin.Plugin.RatingsRecs.Configuration;
 using Jellyfin.Plugin.RatingsRecs.Hooks;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
+using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Plugins;
 using Microsoft.Extensions.Hosting;
@@ -17,10 +18,11 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.RatingsRecs.Similar;
 
 /// <summary>
-/// Keeps the "similar items" provider order of the libraries in line with the plugin settings (Jellyfin 12):
-/// our provider first in the selected libraries, absent from the others. Runs at startup and whenever the plugin
-/// settings are saved, through Jellyfin's own library options API. Libraries without options for an item type are
-/// left untouched (creating them would change their metadata downloaders) and reported on the settings page.
+/// Puts our provider first in the "similar items" provider order of the selected libraries (Jellyfin 12), at startup
+/// and whenever the plugin settings are saved, through Jellyfin's own library options API. It is never removed from a
+/// library: where it is not selected it returns nothing (docs/REVIEW.md PROV-1). Libraries without options for an item
+/// type are left untouched (creating them would change their metadata downloaders): there our provider already runs
+/// first. The status page computes where it actually runs first when it is opened (PROV-2).
 /// </summary>
 public sealed class SimilarProviderSync : IHostedService
 {
@@ -73,6 +75,7 @@ public sealed class SimilarProviderSync : IHostedService
             plugin.ConfigurationChanged += OnConfigurationChanged;
         }
 
+        _hooks.SetLive(SimilarProviderOrder.HookName, ComputeStatus);
         Sync();
         return Task.CompletedTask;
     }
@@ -90,91 +93,136 @@ public sealed class SimilarProviderSync : IHostedService
 
     private void OnConfigurationChanged(object? sender, BasePluginConfiguration e) => Sync();
 
+    private static IReadOnlyList<string> Names<T>(IEnumerable<ISimilarItemsProvider> providers) => providers.OfType<T>().Cast<ISimilarItemsProvider>().Select(p => p.Name).ToList();
+
+    private (IReadOnlyList<string> Locals, IReadOnlyList<string> Remotes) Providers(string type)
+    {
+        var providers = type == "Series" ? _similarItemsManager.GetSimilarItemsProviders<Series>() : _similarItemsManager.GetSimilarItemsProviders<Movie>();
+        return (Names<ILocalSimilarItemsProvider>(providers), Names<IRemoteSimilarItemsProvider>(providers));
+    }
+
+    private IEnumerable<(string Name, CollectionFolder Folder, IReadOnlyList<string> Types)> SelectedLibraries()
+    {
+        var config = _config.Current;
+        if (!config.Enabled)
+        {
+            yield break;
+        }
+
+        var selected = (config.SimilarProviderLibraryIds ?? [])
+            .Select(id => Guid.TryParse(id, out var guid) ? guid.ToString("N") : id)
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var library in _libraryManager.GetVirtualFolders())
+        {
+            var types = SimilarProviderOrder.ItemTypes(library.CollectionType);
+            if (types.Count > 0 && Guid.TryParse(library.ItemId, out var libraryId) && selected.Contains(libraryId.ToString("N"))
+                && _libraryManager.GetItemById(libraryId) is CollectionFolder folder)
+            {
+                yield return (library.Name, folder, types);
+            }
+        }
+    }
+
     private void Sync()
     {
         lock (_lock)
         {
             try
             {
-                SyncLocked();
+                foreach (var library in SelectedLibraries())
+                {
+                    try
+                    {
+                        PutFirst(library.Name, library.Folder, library.Types);
+                    }
+                    catch (Exception ex)
+                    {
+                        // One library failing does not stop the others (docs/REVIEW.md PROV-4); the status page shows where we are not first.
+                        _logger.LogError(ex, "Ratings & Recommendations: could not update the similar items provider order of library {Library}", library.Name);
+                    }
+                }
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Ratings & Recommendations: could not update the similar items provider order of the libraries");
-                _hooks.Set(SimilarProviderOrder.HookName, HookState.Failed, "Could not update the library settings: " + ex.Message);
             }
         }
     }
 
-    private void SyncLocked()
+    private void PutFirst(string name, CollectionFolder folder, IReadOnlyList<string> types)
     {
-        var config = _config.Current;
-        var selected = (config.SimilarProviderLibraryIds ?? [])
-            .Select(id => Guid.TryParse(id, out var guid) ? guid.ToString("N") : id)
-            .ToHashSet(StringComparer.Ordinal);
-        var active = new List<string>();
-        var notApplied = new List<string>();
-        foreach (var library in _libraryManager.GetVirtualFolders())
+        var options = folder.GetLibraryOptions();
+        var changed = false;
+        foreach (var type in types)
         {
-            var types = SimilarProviderOrder.ItemTypes(library.CollectionType);
-            if (types.Count == 0 || !Guid.TryParse(library.ItemId, out var libraryId) || _libraryManager.GetItemById(libraryId) is not CollectionFolder folder)
+            var typeOptions = options.GetTypeOptions(type);
+            if (typeOptions is null)
             {
                 continue;
             }
 
-            var enable = config.Enabled && selected.Contains(libraryId.ToString("N"));
-            var options = folder.GetLibraryOptions();
-            var changed = false;
-            var missing = false;
-            foreach (var type in types)
+            var (locals, remotes) = Providers(type);
+            var order = SimilarProviderOrder.Apply(typeOptions.SimilarItemProviderOrder, typeOptions.SimilarItemProviders, [.. locals, .. remotes]);
+            if (order is not null)
             {
-                var typeOptions = options.GetTypeOptions(type);
-                if (typeOptions is null)
-                {
-                    missing |= enable;
-                    continue;
-                }
-
-                var order = SimilarProviderOrder.Apply(typeOptions.SimilarItemProviderOrder, typeOptions.SimilarItemProviders, enable);
-                if (order is not null)
-                {
-                    typeOptions.SimilarItemProviderOrder = order;
-                    changed = true;
-                }
-            }
-
-            if (changed)
-            {
-                folder.UpdateLibraryOptions(options);
-                _logger.LogInformation("Ratings & Recommendations: similar items provider {Action} in library {Library}", enable ? "placed first" : "removed", library.Name);
-            }
-
-            if (missing)
-            {
-                notApplied.Add(library.Name);
-            }
-            else if (enable)
-            {
-                active.Add(library.Name);
+                typeOptions.SimilarItemProviderOrder = order;
+                changed = true;
             }
         }
 
-        if (active.Count == 0 && notApplied.Count == 0)
+        if (!changed)
         {
-            _hooks.Set(SimilarProviderOrder.HookName, HookState.Disabled, "No library selected: Jellyfin's own similar items are used.");
             return;
         }
 
-        var message = active.Count > 0 ? "Active in: " + string.Join(", ", active) + "." : "Not active in any library.";
-        if (notApplied.Count > 0)
+        // The dashboard may have replaced the options meanwhile: writing ours back would undo its save (PROV-4).
+        if (!ReferenceEquals(folder.GetLibraryOptions(), options))
         {
-            message += string.Format(
-                CultureInfo.InvariantCulture,
-                " Not applied to {0}: open the library in Dashboard > Libraries, save it once, then save these settings again.",
-                string.Join(", ", notApplied));
+            _logger.LogWarning("Ratings & Recommendations: the options of library {Library} changed while updating them; save the plugin settings again", name);
+            return;
         }
 
-        _hooks.Set(SimilarProviderOrder.HookName, active.Count > 0 ? HookState.Active : HookState.Unavailable, message);
+        folder.UpdateLibraryOptions(options);
+        _logger.LogInformation("Ratings & Recommendations: similar items provider placed first in library {Library}", name);
+    }
+
+    private (HookState State, string Message) ComputeStatus()
+    {
+        var active = new List<string>();
+        var notFirst = new List<string>();
+        foreach (var (name, folder, types) in SelectedLibraries())
+        {
+            var options = folder.GetLibraryOptions();
+            var first = types
+                .Select(type =>
+                {
+                    var typeOptions = options.GetTypeOptions(type);
+                    var (locals, remotes) = Providers(type);
+                    return SimilarProviderOrder.FirstProvider(typeOptions?.SimilarItemProviderOrder, typeOptions?.SimilarItemProviders, locals, remotes);
+                })
+                .FirstOrDefault(p => !SimilarProviderOrder.IsOurs(p), SimilarProviderOrder.ProviderName);
+            if (SimilarProviderOrder.IsOurs(first))
+            {
+                active.Add(name);
+            }
+            else
+            {
+                notFirst.Add(string.Format(CultureInfo.InvariantCulture, "{0} ({1} runs first)", name, first ?? "none"));
+            }
+        }
+
+        if (active.Count == 0 && notFirst.Count == 0)
+        {
+            return (HookState.Disabled, "No library selected: Jellyfin's own similar items are used.");
+        }
+
+        var message = active.Count > 0 ? "Active in: " + string.Join(", ", active) + "." : "Not active in any library.";
+        if (notFirst.Count > 0)
+        {
+            message += " Not first in " + string.Join(", ", notFirst) + ": save these settings again, or move Ratings & Recommendations to the top in Dashboard > Libraries.";
+        }
+
+        return (active.Count > 0 ? HookState.Active : HookState.Unavailable, message);
     }
 }
 #endif

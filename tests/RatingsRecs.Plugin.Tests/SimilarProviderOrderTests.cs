@@ -8,61 +8,74 @@ namespace RatingsRecs.Plugin.Tests;
 public class SimilarProviderOrderTests
 {
     private const string Ours = SimilarProviderOrder.ProviderName;
+    private const string Local = "Local Genre/Tag";
+    private const string Tmdb = "TheMovieDb";
+
+    // Registration order on 12.4: plugins first, then MediaBrowser.Providers, then the server (docs/REVIEW.md PROV-2).
+    private static readonly string[] Available = [Ours, Tmdb, Local];
+    private static readonly string[] Locals = [Ours, Local];
+    private static readonly string[] Remotes = [Tmdb];
 
     [Fact]
-    public void Enable_EmptySettings_PutsOursAlone()
+    public void Apply_EmptySettings_WritesTheWholeEffectiveOrder()
     {
-        Assert.Equal(new[] { Ours }, SimilarProviderOrder.Apply([], [], enable: true));
+        Assert.Equal(new[] { Ours, Tmdb, Local }, SimilarProviderOrder.Apply([], [], Available));
     }
 
     [Fact]
-    public void Enable_PutsOursFirst_KeepingTheExistingOrder()
+    public void Apply_PutsOursFirst_KeepingTheExistingOrder()
     {
-        Assert.Equal(
-            new[] { Ours, "Local Genre/Tag", "TheMovieDb" },
-            SimilarProviderOrder.Apply(["Local Genre/Tag", "TheMovieDb"], ["TheMovieDb"], enable: true));
+        Assert.Equal(new[] { Ours, Local, Tmdb }, SimilarProviderOrder.Apply([Local, Tmdb], [Tmdb], Available));
     }
 
     [Fact]
-    public void Enable_WithoutAnExplicitOrder_StartsFromTheEnabledProviders()
+    public void Apply_WithoutAnExplicitOrder_ListsEveryAvailableProvider()
     {
-        // Jellyfin orders by SimilarItemProviderOrder, or by SimilarItemProviders when the order is empty.
-        Assert.Equal(new[] { Ours, "TheMovieDb" }, SimilarProviderOrder.Apply([], ["TheMovieDb"], enable: true));
+        // docs/REVIEW.md PROV-2: a provider missing from the order is moved to the top by the library editor.
+        Assert.Equal(new[] { Ours, Local, Tmdb }, SimilarProviderOrder.Apply([], [Local], Available));
     }
 
     [Fact]
-    public void Enable_MovesOursToTheTop()
+    public void Apply_MovesOursToTheTop()
     {
-        Assert.Equal(
-            new[] { Ours, "Local Genre/Tag" },
-            SimilarProviderOrder.Apply(["Local Genre/Tag", "ratings & RECOMMENDATIONS"], [], enable: true));
+        Assert.Equal(new[] { Ours, Local, Tmdb }, SimilarProviderOrder.Apply([Local, "ratings & RECOMMENDATIONS", Tmdb], [], Available));
     }
 
     [Fact]
-    public void Enable_AlreadyFirst_ChangesNothing()
+    public void Apply_AlreadyFirstWithEveryProvider_ChangesNothing()
     {
-        Assert.Null(SimilarProviderOrder.Apply([Ours, "Local Genre/Tag"], [], enable: true));
+        Assert.Null(SimilarProviderOrder.Apply([Ours, Local, Tmdb], [], Available));
     }
 
     [Fact]
-    public void Disable_RemovesOursOnly()
+    public void Apply_NullArrays_AreTreatedAsEmpty()
     {
-        Assert.Equal(new[] { "Local Genre/Tag", "TheMovieDb" }, SimilarProviderOrder.Apply([Ours, "Local Genre/Tag", "TheMovieDb"], [], enable: false));
-        Assert.Equal(Array.Empty<string>(), SimilarProviderOrder.Apply([Ours], [], enable: false));
+        Assert.Equal(new[] { Ours }, SimilarProviderOrder.Apply(null, null, []));
     }
 
     [Fact]
-    public void Disable_WhenNotThere_ChangesNothing()
+    public void FirstProvider_EditorMovedTmdbOnTopAndEnabledIt_IsNotOurs()
     {
-        Assert.Null(SimilarProviderOrder.Apply([], ["TheMovieDb"], enable: false));
-        Assert.Null(SimilarProviderOrder.Apply(["Local Genre/Tag"], [], enable: false));
+        Assert.Equal(Tmdb, SimilarProviderOrder.FirstProvider([Tmdb, Ours, Local], [Tmdb, Local], Locals, Remotes));
     }
 
     [Fact]
-    public void NullArrays_AreTreatedAsEmpty()
+    public void FirstProvider_RemoteOnTopButNotEnabled_IsOurs()
     {
-        Assert.Equal(new[] { Ours }, SimilarProviderOrder.Apply(null, null, enable: true));
-        Assert.Null(SimilarProviderOrder.Apply(null, null, enable: false));
+        Assert.Equal(Ours, SimilarProviderOrder.FirstProvider([Tmdb, Ours, Local], [Local], Locals, Remotes));
+    }
+
+    [Fact]
+    public void FirstProvider_LocalAboveUs_IsThatLocal()
+    {
+        Assert.Equal(Local, SimilarProviderOrder.FirstProvider([], [Local], Locals, Remotes));
+    }
+
+    [Fact]
+    public void FirstProvider_NoTypeOptions_IsTheFirstRegisteredLocal()
+    {
+        // docs/REVIEW.md PROV-8: without TypeOptions every provider ranks the same and the locals come first.
+        Assert.Equal(Ours, SimilarProviderOrder.FirstProvider(null, null, Locals, Remotes));
     }
 
     [Theory]

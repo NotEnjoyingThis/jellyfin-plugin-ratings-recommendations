@@ -108,9 +108,9 @@ che compaiono anche nelle app TV e mobile.
 
 1. Pannello di controllo → Plugin → Ratings & Recommendations → **Consegna** → spunta le librerie (film, serie o miste) → Salva.
 2. Il plugin mette il suo provider per primo nell'ordine dei provider dei simili di quelle librerie (Pannello di
-   controllo → Librerie → libreria → provider dei simili) e lo toglie dalle altre. La pagina impostazioni mostra dove è attivo.
-3. Per spegnerlo togli la spunta e salva: tornano gli elenchi di Jellyfin. **Prima di disinstallare il plugin togli tutte
-   le spunte e salva.**
+   controllo → Librerie → libreria → provider dei simili). La pagina impostazioni mostra dove gira davvero per primo.
+3. Per spegnerlo togli la spunta e salva: tornano gli elenchi di Jellyfin. Il provider resta nell'ordine della libreria
+   ma lì non restituisce nulla, e dopo la disinstallazione Jellyfin ne ignora il nome.
 
 Limiti:
 - I titoli votati negativamente non compaiono. In una libreria con meno titoli di quanti l'elenco ne chiede finiscono

@@ -76,7 +76,8 @@ public sealed class RatingsSimilarItemsProvider : ILocalSimilarItemsProvider
         {
             var config = _config.Current;
             var enabledLibraries = (config.SimilarProviderLibraryIds ?? []).Select(Normalize).ToHashSet(StringComparer.Ordinal);
-            if (!config.Enabled || enabledLibraries.Count == 0 || !_library.GetLibraryIds(item).Any(id => enabledLibraries.Contains(id.ToString("N"))))
+            // Take(1): Jellyfin reads the library options of the item's first library (docs/REVIEW.md PROV-6).
+            if (!config.Enabled || enabledLibraries.Count == 0 || !_library.GetLibraryIds(item).Take(1).Any(id => enabledLibraries.Contains(id.ToString("N"))))
             {
                 return Task.FromResult(none);
             }

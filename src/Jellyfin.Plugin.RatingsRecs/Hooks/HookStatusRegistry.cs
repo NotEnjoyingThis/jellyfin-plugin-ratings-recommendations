@@ -15,6 +15,7 @@ public sealed class HookStatusRegistry
     public const string WebInjection = "WebInjection";
 
     private readonly ConcurrentDictionary<string, HookStatus> _statuses = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Func<(HookState State, string Message)>> _live = new(StringComparer.Ordinal);
     private readonly TimeProvider _clock;
     private readonly ILogger<HookStatusRegistry> _logger;
 
@@ -60,15 +61,57 @@ public sealed class HookStatusRegistry
     }
 
     /// <summary>
+    /// Makes the status of a hook computed each time it is read, for state that can change outside the plugin.
+    /// A <see cref="HookState.Failed"/> status set later is kept (docs/REVIEW.md PROV-3).
+    /// </summary>
+    /// <param name="name">The hook name.</param>
+    /// <param name="compute">Computes the state and message; an exception shows as Unavailable.</param>
+    public void SetLive(string name, Func<(HookState State, string Message)> compute)
+    {
+        _live[name] = compute;
+    }
+
+    /// <summary>
     /// Gets the status of a hook.
     /// </summary>
     /// <param name="name">The hook name.</param>
     /// <returns>The status, or <c>null</c>.</returns>
-    public HookStatus? Get(string name) => _statuses.GetValueOrDefault(name);
+    public HookStatus? Get(string name)
+    {
+        Refresh(name);
+        return _statuses.GetValueOrDefault(name);
+    }
 
     /// <summary>
     /// Gets all statuses, by name.
     /// </summary>
     /// <returns>The statuses.</returns>
-    public IReadOnlyList<HookStatus> GetAll() => _statuses.Values.OrderBy(s => s.Name, StringComparer.Ordinal).ToList();
+    public IReadOnlyList<HookStatus> GetAll()
+    {
+        foreach (var name in _live.Keys)
+        {
+            Refresh(name);
+        }
+
+        return _statuses.Values.OrderBy(s => s.Name, StringComparer.Ordinal).ToList();
+    }
+
+    private void Refresh(string name)
+    {
+        if (!_live.TryGetValue(name, out var compute) || _statuses.GetValueOrDefault(name)?.State == HookState.Failed)
+        {
+            return;
+        }
+
+        try
+        {
+            var (state, message) = compute();
+            Set(name, state, message);
+        }
+        catch (Exception ex)
+        {
+            // Not Failed: that would stick, and the next read may succeed.
+            Set(name, HookState.Unavailable, "Could not compute the status: " + ex.Message);
+        }
+    }
 }

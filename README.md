@@ -105,9 +105,9 @@ lists are also shown by the TV and mobile apps.
 
 1. Dashboard → Plugins → Ratings & Recommendations → **Delivery** → tick the libraries (movies, shows or mixed) → Save.
 2. The plugin puts its provider first in the "similar items" provider order of those libraries (Dashboard → Libraries →
-   library → similar item providers) and removes it from the others. The settings page shows where it is active.
-3. To turn it off, untick the library and save: Jellyfin's own lists come back. **Untick everything and save before
-   uninstalling the plugin.**
+   library → similar item providers). The settings page shows where it actually runs first.
+3. To turn it off, untick the library and save: Jellyfin's own lists come back. The provider stays in the order of the
+   library but returns nothing there, and Jellyfin ignores its name once the plugin is uninstalled.
 
 Limits:
 - Items rated negatively are not shown. In a library with fewer titles than the list asks for, they come last instead of
