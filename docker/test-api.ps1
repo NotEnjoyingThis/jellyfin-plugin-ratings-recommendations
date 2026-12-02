@@ -363,7 +363,10 @@ foreach ($name in $targets) {
         Invoke-Jf -Srv $srv -Method Post -Path $pluginPath -Token $admin.Token -Body $config | Out-Null
         $folder = @(Invoke-Jf -Srv $srv -Method Get -Path '/Library/VirtualFolders' -Token $admin.Token | ForEach-Object { $_ } | Where-Object { $_.ItemId -eq $moviesLibrary.ItemId })[0]
         $order = @(@($folder.LibraryOptions.TypeOptions | Where-Object { $_.Type -eq 'Movie' })[0].SimilarItemProviderOrder)
-        Check 'provider off: removed from the library order' (-not ($order -contains 'Ratings & Recommendations')) "order: $($order -join '|')"
+        # Never removed (docs/REVIEW.md PROV-1): unselected libraries keep the name, the provider returns nothing there.
+        Check 'provider off: left in the library order' ($order -contains 'Ratings & Recommendations') "order: $($order -join '|')"
+        $providerHook = @((Invoke-Jf -Srv $srv -Method Get -Path '/RatingsRecs/Status' -Token $admin.Token).hooks | Where-Object { $_.name -eq 'SimilarProvider' })[0]
+        Check 'provider off: hook Disabled' ($providerHook.state -eq 'Disabled') "$($providerHook.state) $($providerHook.message)"
         $back = @((Invoke-Jf -Srv $srv -Method Get -Path $nativePath -Token $family.Token).Items | ForEach-Object { $_.Id })
         Check 'provider off: native Similar is the standard one again' (($back -join ',') -eq ($standard -join ','))
 

@@ -17,6 +17,27 @@ The section of each version is used for the GitHub Release notes and the `change
 ### Fixed
 - An unexpected error while registering with File Transformation, Home Screen Sections or Plugin Pages no longer stops
   Jellyfin from starting (10.11) or shuts it down (12): the hook switches itself off and the settings page shows it.
+- Rating files are flushed to disk before they replace the old one, a backup of the previous version is kept and used if
+  the file is unreadable, and a failed save no longer leaves unsaved ratings in memory.
+- A rating and its copy onto Jellyfin's own rating, like and Favourite can no longer interleave with another change of
+  the same user.
+- Importing Favourites writes the rating file once instead of once per Favourite.
+- CSV import is limited to 20,000 rows and 1,000 errors and no longer holds a 10 MB buffer.
+- Ratings of items that were deleted or are no longer visible keep counting for your taste, as designed (they are never
+  recommended). Items removed before this version are not covered.
+- "Both" series mode no longer turns "watched" or "abandoned" on a series into ratings of its seasons.
+- Web client: the rating popup keeps the keyboard focus order (Tab, Escape, focus back on the button) and works with
+  screen readers on touch devices; empty or failed rows are no longer requested again on every page change.
+- Jellyfin 12 "More like this": the provider is never removed from libraries (it returns nothing where it is not
+  selected), every available provider is written in the order so the library editor no longer moves another one above
+  it, and the settings page shows where another provider actually runs first.
+
+### Changed
+- Recommendations are recomputed only when a movie or an episode becomes watched, and never twice at the same time.
+- Faster recomputation: on Jellyfin 10.11 people are cached per item; library queries load no images and user data only
+  where needed; "Watched, to rate" no longer loads the items it skips.
+- Release workflow: build and publish run as separate jobs with the least permissions, actions are pinned, and the
+  manifest entry uses the `build.yaml` and `CHANGELOG.md` of the tag.
 
 ## [1.0.0] - 2026-11-11
 
