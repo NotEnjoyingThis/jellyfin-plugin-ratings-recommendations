@@ -46,7 +46,7 @@ public class RecommendationsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<RecommendationsResponse>> GetRecommendations([FromQuery] int limit = 20, [FromQuery] string? type = null, [FromQuery] int startIndex = 0, [FromQuery] Guid? userId = null)
     {
-        if (type is not null && !string.Equals(type, "Movie", StringComparison.OrdinalIgnoreCase) && !string.Equals(type, "Series", StringComparison.OrdinalIgnoreCase))
+        if (!IsKnownType(type))
         {
             return Problem(statusCode: StatusCodes.Status400BadRequest, detail: "type must be Movie or Series.");
         }
@@ -95,7 +95,7 @@ public class RecommendationsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<RecommendationsResponse>> GetRateThese([FromQuery] int limit = 20, [FromQuery] string? type = null, [FromQuery] Guid? userId = null)
     {
-        if (type is not null && !string.Equals(type, "Movie", StringComparison.OrdinalIgnoreCase) && !string.Equals(type, "Series", StringComparison.OrdinalIgnoreCase))
+        if (!IsKnownType(type))
         {
             return Problem(statusCode: StatusCodes.Status400BadRequest, detail: "type must be Movie or Series.");
         }
@@ -108,4 +108,7 @@ public class RecommendationsController : ControllerBase
 
         return _presenter.RateThese(user, limit, type);
     }
+
+    private static bool IsKnownType(string? type)
+        => type is null || string.Equals(type, "Movie", StringComparison.OrdinalIgnoreCase) || string.Equals(type, "Series", StringComparison.OrdinalIgnoreCase);
 }

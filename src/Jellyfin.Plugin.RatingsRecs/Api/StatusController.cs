@@ -3,7 +3,6 @@ using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.RatingsRecs.Compat;
 using Jellyfin.Plugin.RatingsRecs.Hooks;
-using MediaBrowser.Controller.Net;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -19,23 +18,20 @@ namespace Jellyfin.Plugin.RatingsRecs.Api;
 public class StatusController : ControllerBase
 {
     private readonly HookStatusRegistry _hooks;
-    private readonly IAuthorizationContext _authContext;
-    private readonly IUserGateway _users;
+    private readonly RequestUserResolver _resolver;
     private readonly Recommendations.RecommendationService _recommendations;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="StatusController"/> class.
     /// </summary>
     /// <param name="hooks">The hook registry.</param>
-    /// <param name="authContext">The authorization context.</param>
-    /// <param name="users">The user gateway.</param>
+    /// <param name="resolver">The request user resolver.</param>
     /// <param name="recommendations">The recommendation service.</param>
-    public StatusController(HookStatusRegistry hooks, IAuthorizationContext authContext, IUserGateway users, Recommendations.RecommendationService recommendations)
+    public StatusController(HookStatusRegistry hooks, RequestUserResolver resolver, Recommendations.RecommendationService recommendations)
     {
         _recommendations = recommendations;
         _hooks = hooks;
-        _authContext = authContext;
-        _users = users;
+        _resolver = resolver;
     }
 
     /// <summary>
@@ -47,8 +43,7 @@ public class StatusController : ControllerBase
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<PluginStatusDto>> GetStatus()
     {
-        var auth = await _authContext.GetAuthorizationInfo(HttpContext).ConfigureAwait(false);
-        if (!auth.IsApiKey && (auth.User is null || !_users.IsAdministrator(auth.User)))
+        if (!await _resolver.IsAdministratorAsync(HttpContext).ConfigureAwait(false))
         {
             return Problem(statusCode: StatusCodes.Status403Forbidden, detail: "Administrators only.");
         }

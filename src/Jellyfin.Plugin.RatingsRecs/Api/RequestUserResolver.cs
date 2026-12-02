@@ -28,6 +28,14 @@ public sealed class RequestUserResolver
         _users = users;
     }
 
+    private enum Refusal
+    {
+        None,
+        NoUser,
+        NotAdministrator,
+        UserNotFound,
+    }
+
     /// <summary>
     /// Resolves the target user.
     /// </summary>
@@ -37,26 +45,14 @@ public sealed class RequestUserResolver
     public async Task<(User? User, ActionResult? Error)> ResolveAsync(ControllerBase controller, Guid? requestedUserId)
     {
         ArgumentNullException.ThrowIfNull(controller);
-        var auth = await _authContext.GetAuthorizationInfo(controller.HttpContext).ConfigureAwait(false);
-        var caller = auth.User;
-
-        if (requestedUserId is null || requestedUserId == Guid.Empty || (caller is not null && requestedUserId == caller.Id))
+        var (user, refusal) = await ResolveCoreAsync(controller.HttpContext, requestedUserId).ConfigureAwait(false);
+        return refusal switch
         {
-            return caller is null
-                ? (null, controller.Problem(statusCode: StatusCodes.Status400BadRequest, detail: "userId is required when authenticating with an API key."))
-                : (caller, null);
-        }
-
-        var isAdmin = auth.IsApiKey || (caller is not null && _users.IsAdministrator(caller));
-        if (!isAdmin)
-        {
-            return (null, controller.Problem(statusCode: StatusCodes.Status403Forbidden, detail: "Only administrators can act on other users."));
-        }
-
-        var target = _users.GetUser(requestedUserId.Value);
-        return target is null
-            ? (null, controller.Problem(statusCode: StatusCodes.Status404NotFound, detail: "User not found."))
-            : (target, null);
+            Refusal.None => (user, null),
+            Refusal.NoUser => (null, controller.Problem(statusCode: StatusCodes.Status400BadRequest, detail: "userId is required when authenticating with an API key.")),
+            Refusal.NotAdministrator => (null, controller.Problem(statusCode: StatusCodes.Status403Forbidden, detail: "Only administrators can act on other users.")),
+            _ => (null, controller.Problem(statusCode: StatusCodes.Status404NotFound, detail: "User not found.")),
+        };
     }
 
     /// <summary>
@@ -68,14 +64,38 @@ public sealed class RequestUserResolver
     public async Task<User?> ResolveAsync(HttpContext context, Guid? requestedUserId)
     {
         ArgumentNullException.ThrowIfNull(context);
+        return (await ResolveCoreAsync(context, requestedUserId).ConfigureAwait(false)).User;
+    }
+
+    /// <summary>
+    /// Tells whether the caller is an administrator or uses an API key.
+    /// </summary>
+    /// <param name="context">The HTTP context.</param>
+    /// <returns><c>true</c> for administrators and API keys.</returns>
+    public async Task<bool> IsAdministratorAsync(HttpContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        return IsAdministrator(await _authContext.GetAuthorizationInfo(context).ConfigureAwait(false));
+    }
+
+    // The one place that decides who may act on which user (docs/REVIEW-2.md C-3).
+    private async Task<(User? User, Refusal Refusal)> ResolveCoreAsync(HttpContext context, Guid? requestedUserId)
+    {
         var auth = await _authContext.GetAuthorizationInfo(context).ConfigureAwait(false);
         var caller = auth.User;
         if (requestedUserId is null || requestedUserId == Guid.Empty || (caller is not null && requestedUserId == caller.Id))
         {
-            return caller;
+            return caller is null ? (null, Refusal.NoUser) : (caller, Refusal.None);
         }
 
-        var isAdmin = auth.IsApiKey || (caller is not null && _users.IsAdministrator(caller));
-        return isAdmin ? _users.GetUser(requestedUserId.Value) : null;
+        if (!IsAdministrator(auth))
+        {
+            return (null, Refusal.NotAdministrator);
+        }
+
+        var target = _users.GetUser(requestedUserId.Value);
+        return target is null ? (null, Refusal.UserNotFound) : (target, Refusal.None);
     }
+
+    private bool IsAdministrator(AuthorizationInfo auth) => auth.IsApiKey || (auth.User is not null && _users.IsAdministrator(auth.User));
 }
