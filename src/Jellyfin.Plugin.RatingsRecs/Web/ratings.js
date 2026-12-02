@@ -907,12 +907,23 @@
                 // Episodes, seasons (until per-season mode), music...: keep the original heart.
                 heart.setAttribute('data-rr-skip', '');
                 heart.classList.remove('rr-hidden-heart');
+                if (state.focusAfterAttach === itemId) {
+                    state.focusAfterAttach = null;
+                    heart.focus();
+                }
+
                 return;
             }
 
             heart.removeAttribute('data-rr-skip');
-            heart.parentNode.insertBefore(createWidget(itemId, heart, compact), heart.nextSibling);
+            var widget = createWidget(itemId, heart, compact);
+            heart.parentNode.insertBefore(widget, heart.nextSibling);
             heart.classList.add('rr-hidden-heart');
+            if (state.focusAfterAttach === itemId) {
+                state.focusAfterAttach = null;
+                widget.querySelector('.rr-toggle').focus();
+            }
+
             loadRatings([itemId]);
         }).catch(function (err) {
             heart.removeAttribute('data-rr-pending');
@@ -955,8 +966,11 @@
                     state.copiedSeries = state.copiedSeries || {};
                     state.copiedSeries[seriesId] = true;
                     state.ratings = {};
+                    // The button goes away while it has the focus: keep it on the series' rating control (A11Y-5).
+                    state.focusAfterAttach = seriesId;
                     wrapper.parentNode.removeChild(wrapper);
                     resetAll();
+                    heart.focus();
                 }, function (err) {
                     button.disabled = false;
                     log('copy to seasons failed:', err && err.message);
@@ -1074,6 +1088,13 @@
         }
     }
 
+    // Icon font glyphs are generated content: keep them out of accessible names (docs/REVIEW.md A11Y-5).
+    function hiddenIcon(className) {
+        var glyph = el('span', className);
+        glyph.setAttribute('aria-hidden', 'true');
+        return glyph;
+    }
+
     function el(tag, className, text) {
         var node = document.createElement(tag);
         if (className) {
@@ -1169,7 +1190,7 @@
             var a = el('a', 'rr-section-link');
             a.href = link;
             a.appendChild(heading);
-            a.appendChild(el('span', 'material-icons chevron_right'));
+            a.appendChild(hiddenIcon('material-icons chevron_right'));
             header.appendChild(a);
         } else {
             header.appendChild(heading);
@@ -1365,7 +1386,7 @@
         if (home && !home.parentNode.querySelector('.rr-menu-foryou')) {
             var a = el('a', 'navMenuOption lnkMediaFolder emby-button rr-menu-foryou');
             a.href = '#/ratingsrecs';
-            a.appendChild(el('span', 'material-icons navMenuOptionIcon thumb_up'));
+            a.appendChild(hiddenIcon('material-icons navMenuOptionIcon thumb_up'));
             a.appendChild(el('span', 'navMenuOptionText', t('forYou.title')));
             home.parentNode.insertBefore(a, home.nextSibling);
         }
@@ -1591,6 +1612,8 @@
         host.setAttribute('data-rr-foryou', key);
         host.classList.add('rr-foryou-host');
         var old = host.querySelector('.rr-foryou');
+        // A tab click changes the hash and rebuilds the page: the focus goes back to the new active tab (A11Y-5).
+        var hadFocus = !!old && (old.contains(document.activeElement) || document.activeElement === document.body);
         if (old) {
             old.parentNode.removeChild(old);
         }
@@ -1598,22 +1621,29 @@
         var type = forYouType();
         var page = el('div', 'rr-foryou padded-left padded-right');
         page.appendChild(el('h1', 'rr-foryou-title', t('forYou.title')));
-        var tabs = el('div', 'rr-tabs');
-        tabs.setAttribute('role', 'tablist');
+        // Links that navigate, not ARIA tabs (there are no tab panels): the current one is marked aria-current (A11Y-5).
+        var tabs = el('nav', 'rr-tabs');
+        tabs.setAttribute('aria-label', t('forYou.title'));
         [['Movie', 'tab.movies'], ['Series', 'tab.series']].forEach(function (tab) {
             var a = el('a', 'rr-tab' + (tab[0] === type ? ' rr-tab-active' : ''), t(tab[1]));
             a.href = '#/ratingsrecs?type=' + tab[0];
-            a.setAttribute('role', 'tab');
-            a.setAttribute('aria-selected', tab[0] === type ? 'true' : 'false');
+            if (tab[0] === type) {
+                a.setAttribute('aria-current', 'page');
+            }
+
             tabs.appendChild(a);
         });
         page.appendChild(tabs);
         page.appendChild(preferencesBlock());
         var body = el('div', 'rr-foryou-body');
         body.appendChild(el('p', 'rr-foryou-status', '…'));
+        body.setAttribute('aria-busy', 'true');
         page.appendChild(body);
         host.appendChild(page);
         document.title = t('forYou.title');
+        if (hadFocus) {
+            tabs.querySelector('.rr-tab-active').focus();
+        }
 
         Promise.all([
             request('GET', 'Recommendations?limit=100&type=' + type),
@@ -1626,6 +1656,7 @@
             var recs = results[0];
             var onboarding = results[1];
             body.innerHTML = '';
+            body.removeAttribute('aria-busy');
             if (recs.Status === 'Computing') {
                 body.appendChild(el('p', 'rr-foryou-status', t('forYou.computing')));
                 setTimeout(function () {
@@ -1661,6 +1692,7 @@
             scrollToSection(host, forYouSection());
         }, function (err) {
             body.innerHTML = '';
+            body.removeAttribute('aria-busy');
             body.appendChild(el('p', 'rr-foryou-status', t('loadError')));
             log('could not load recommendations:', err && err.message);
         });
