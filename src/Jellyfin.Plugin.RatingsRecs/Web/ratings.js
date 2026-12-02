@@ -388,10 +388,10 @@
             .join(' ');
     }
 
-    function createWidget(itemId, heart, compact) {
+    function createWidget(itemId, heart) {
         var id = 'rr-bar-' + (++state.widgetCounter);
         var root = document.createElement('div');
-        root.className = 'rr-rating' + (compact ? ' rr-compact' : '');
+        root.className = 'rr-rating';
         root.setAttribute('data-rr-item', itemId);
 
         var toggle = document.createElement('button');
@@ -403,7 +403,7 @@
 
         var bar = document.createElement('div');
         bar.id = id;
-        bar.className = 'rr-bar' + (compact ? ' rr-compact' : '');
+        bar.className = 'rr-bar';
         bar.setAttribute('role', 'radiogroup');
         bar.setAttribute('aria-label', t('ratingGroup'));
         bar.setAttribute('aria-describedby', id + '-hint');
@@ -878,7 +878,7 @@
         return /details/i.test(location.hash || location.pathname || '');
     }
 
-    function attach(heart, itemId, compact, knownType) {
+    function attach(heart, itemId) {
         var next = heart.nextElementSibling;
         var hasWidget = next && next.classList && next.classList.contains('rr-rating') && next.getAttribute('data-rr-item') === itemId;
         if (heart.getAttribute('data-rr-item') === itemId && (hasWidget || heart.hasAttribute('data-rr-skip'))) {
@@ -890,8 +890,7 @@
         }
 
         heart.setAttribute('data-rr-pending', itemId);
-        var typePromise = knownType ? Promise.resolve(knownType) : getItemType(itemId);
-        typePromise.then(function (type) {
+        getItemType(itemId).then(function (type) {
             heart.removeAttribute('data-rr-pending');
             heart.setAttribute('data-rr-item', itemId);
             var sibling = heart.nextElementSibling;
@@ -916,7 +915,7 @@
             }
 
             heart.removeAttribute('data-rr-skip');
-            var widget = createWidget(itemId, heart, compact);
+            var widget = createWidget(itemId, heart);
             heart.parentNode.insertBefore(widget, heart.nextSibling);
             heart.classList.add('rr-hidden-heart');
             if (state.focusAfterAttach === itemId) {
@@ -1005,7 +1004,7 @@
 
         var itemId = normId(heart.getAttribute('data-id')) || idFromLocation();
         if (itemId) {
-            attach(heart, itemId, false, null);
+            attach(heart, itemId);
         }
     }
 
@@ -1180,7 +1179,7 @@
         return card;
     }
 
-    /* ---------- rows: home ("Recommended for you", "Rate these") and detail page ("Similar, picked for you") ---------- */
+    /* ---------- rows: home ("Recommended for you", "Watched, to rate") and detail page ("Similar, picked for you") ---------- */
 
     function rowSection(className, title, link, response, withExplanations) {
         var section = el('div', 'verticalSection rr-row-section ' + className);
@@ -1654,7 +1653,7 @@
             }
 
             var recs = results[0];
-            var onboarding = results[1];
+            var toRate = results[1];
             body.innerHTML = '';
             body.removeAttribute('aria-busy');
             if (recs.Status === 'Computing') {
@@ -1672,8 +1671,8 @@
                 body.appendChild(el('p', 'rr-foryou-note', t('forYou.coldStart', String(recs.ExplicitRatingCount || 0))));
             }
 
-            if (onboarding.Items && onboarding.Items.length) {
-                renderSection(body, t('rateThese'), onboarding, false, 'rate');
+            if (toRate.Items && toRate.Items.length) {
+                renderSection(body, t('rateThese'), toRate, false, 'rate');
             } else {
                 // Nothing watched left to rate: say how to get there (also the target of #/ratingsrecs?section=rate).
                 var empty = el('section', 'rr-section');

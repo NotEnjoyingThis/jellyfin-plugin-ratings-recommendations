@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.RatingsRecs.Home;
 
 /// <summary>
-/// Registers "Recommended for you" and "Rate these" with Home Screen Sections (its plugin interface, through
+/// Registers "Recommended for you" and "Watched, to rate" with Home Screen Sections (its plugin interface, through
 /// reflection; same mechanism on its 10.11 and 12 builds), and the "For you" page with Plugin Pages. The users then
 /// add the sections from the Home Screen Sections settings and choose their position. If a plugin is missing or
 /// incompatible, the hook switches itself off and the web script draws the rows / menu entry instead.
@@ -27,7 +27,7 @@ public sealed class HomeSectionsBridge : BackgroundService
     /// <summary>Section id of "Recommended for you".</summary>
     public const string RecommendedSectionId = "RatingsRecsRecommended";
 
-    /// <summary>Section id of "Rate these".</summary>
+    /// <summary>Section id of "Watched, to rate" (the id keeps its old name: users' Home Screen Sections settings refer to it).</summary>
     public const string RateTheseSectionId = "RatingsRecsRateThese";
 
     private const int MaxAttempts = 12;

@@ -14,13 +14,6 @@ namespace Jellyfin.Plugin.RatingsRecs.Hooks;
 public static class PluginInterop
 {
     /// <summary>
-    /// Determines whether a plugin assembly is loaded.
-    /// </summary>
-    /// <param name="assemblyName">The assembly simple name.</param>
-    /// <returns><c>true</c> when loaded.</returns>
-    public static bool IsLoaded(string assemblyName) => Find(assemblyName).Length > 0;
-
-    /// <summary>
     /// Invokes a static method that takes one JSON object.
     /// </summary>
     /// <param name="assemblyName">The assembly simple name (e.g. Jellyfin.Plugin.HomeScreenSections).</param>
