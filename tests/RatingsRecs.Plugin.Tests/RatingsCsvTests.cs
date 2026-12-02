@@ -50,6 +50,24 @@ public class RatingsCsvTests
         Assert.All(parsed.Errors, e => Assert.True(e.Message.Length <= 120, e.Message.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)));
     }
 
+    // docs/REVIEW.md API-5: text that a spreadsheet would run as a formula is neutralised, and read back unchanged.
+    [Theory]
+    [InlineData("=1+1")]
+    [InlineData("+cmd")]
+    [InlineData("-2")]
+    [InlineData("@SUM(A1)")]
+    [InlineData("\tTab")]
+    public void Write_NeutralisesFormulas_AndParseRestoresThem(string name)
+    {
+        var csv = RatingsCsv.Write([Row(name) with { ImdbId = name }]);
+
+        var line = csv.Split("\r\n")[1];
+        Assert.Contains("\"'" + name, line, StringComparison.Ordinal);
+        var parsed = Assert.Single(RatingsCsv.Parse(csv).Rows);
+        Assert.Equal(name, parsed.Name);
+        Assert.Equal(name, parsed.ImdbId);
+    }
+
     [Fact]
     public void WriteThenParse_RoundTrips_IncludingQuotesCommasAndNewlines()
     {

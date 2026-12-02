@@ -31,6 +31,8 @@ public static class RatingsCsv
 
     private static readonly string[] AcceptedTypes = ["Movie", "Series", "Season"];
 
+    private static readonly char[] FormulaStart = ['=', '+', '-', '@', '\t', '\r'];
+
     /// <summary>
     /// Writes rows to CSV text.
     /// </summary>
@@ -53,11 +55,11 @@ public static class RatingsCsv
                 FormatDate(e.CreatedUtc),
                 FormatDate(e.UpdatedUtc),
                 e.SeriesId?.ToString("D", CultureInfo.InvariantCulture) ?? string.Empty,
-                row.Name ?? string.Empty,
+                Neutralise(row.Name),
                 row.Year?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
-                row.ImdbId ?? string.Empty,
-                row.TmdbId ?? string.Empty,
-                row.TvdbId ?? string.Empty,
+                Neutralise(row.ImdbId),
+                Neutralise(row.TmdbId),
+                Neutralise(row.TvdbId),
             };
             sb.Append(string.Join(',', fields.Select(Quote))).Append("\r\n");
         }
@@ -169,7 +171,7 @@ public static class RatingsCsv
             return "Invalid itemId '" + Echo(idText) + "'.";
         }
 
-        var name = get(iName);
+        var name = Restore(get(iName));
         if (itemId == Guid.Empty && name.Length == 0)
         {
             return "Either itemId or name is required.";
@@ -235,14 +237,21 @@ public static class RatingsCsv
             },
             Name = name.Length == 0 ? null : name,
             Year = year,
-            ImdbId = NullIfEmpty(get(iImdb)),
-            TmdbId = NullIfEmpty(get(iTmdb)),
-            TvdbId = NullIfEmpty(get(iTvdb)),
+            ImdbId = NullIfEmpty(Restore(get(iImdb))),
+            TmdbId = NullIfEmpty(Restore(get(iTmdb))),
+            TvdbId = NullIfEmpty(Restore(get(iTvdb))),
         };
         return null;
     }
 
     private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
+
+    // docs/REVIEW.md API-5: metadata text starting like a formula is prefixed with ' so spreadsheets show it as text.
+    private static string Neutralise(string? value)
+        => string.IsNullOrEmpty(value) ? string.Empty : FormulaStart.Contains(value[0]) ? "'" + value : value;
+
+    private static string Restore(string value)
+        => value.Length > 1 && value[0] == '\'' && FormulaStart.Contains(value[1]) ? value[1..] : value;
 
     private static bool TryParseDate(string text, out DateTime? value)
     {
@@ -266,7 +275,7 @@ public static class RatingsCsv
 
     private static string Quote(string field)
     {
-        if (field.IndexOfAny([',', '"', '\r', '\n']) < 0)
+        if (field.IndexOfAny([',', '"', '\r', '\n']) < 0 && !field.StartsWith('\''))
         {
             return field;
         }
