@@ -125,6 +125,18 @@ Stato di ogni problema in `docs/REVIEW.md` (fuori dal repository). Note che il c
 - **Rilascio (PIPE-5):** una build che non è la più bassa deve avere `targetAbi` `<major>.0.0.0`, altrimenti i server di quella
   major sotto quella versione riceverebbero l'altra build come aggiornamento.
 
+## Correzioni della seconda revisione (12/2026, v1.0.2)
+
+Stato di ogni problema in `docs/REVIEW-2.md` (fuori dal repository). Note che il codice non dice da solo:
+- **Limite di `GET /RatingsRecs/Ratings` (A-1):** 200 id. Kestrel rifiuta righe di richiesta oltre 8 KB con 414 prima che
+  arrivino al plugin: 250 id con trattino sono già troppi (provato su 10.11.11). Il client web manda lotti da 100.
+- **Utente cancellato (A-3):** `DeleteUser` prende il lock dell'utente, cancella i file dentro il lock e segna i voti in
+  memoria in sola lettura: un salvataggio in corso finisce prima, uno successivo risponde 409.
+- **Preferito acceso dal +3 (B-1, B-2, B-3):** una sola regola (`RatingsService.PluginOwnsFavorite`) per voto dalla pagina,
+  import CSV e "copia sulle stagioni"; il listener azzera il flag quando il cuore viene tolto da un'altra app. Resta fuori solo
+  l'import dei Preferiti (quei cuori c'erano già). Vedi deviazione 46.
+- **Regola utenti (C-3):** chi può agire su quale utente si decide solo in `RequestUserResolver` (anche il controllo
+  amministratore di `Status`).
 ## Provider "Simili" di Jellyfin 12 (M5)
 - `SimilarItemsManager` (12.4, `Emby.Server.Implementations/Library/SimilarItems/`): i provider **locali** (`ILocalSimilarItemsProvider`)
   sono sempre usati, filtrati solo da `Supports(item.GetType())`; i remoti solo se elencati in `TypeOptions.SimilarItemProviders`.
