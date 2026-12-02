@@ -102,6 +102,7 @@ public sealed class RatingStore : IRatingStore
         lock (gate)
         {
             EnsureWritable(user);
+            var undo = user.Snapshot();
             var now = _clock.GetUtcNow().UtcDateTime;
             user.Ratings.TryGetValue(itemId, out var existing);
             entry = new RatingEntry
@@ -115,7 +116,7 @@ public sealed class RatingStore : IRatingStore
                 SeriesId = seriesId,
             };
             user.Ratings[itemId] = entry;
-            Save(userId, user);
+            Save(userId, user, undo);
         }
 
         OnChanged(userId);
@@ -142,6 +143,7 @@ public sealed class RatingStore : IRatingStore
             }
 
             EnsureWritable(user);
+            var undo = user.Snapshot();
             var now = _clock.GetUtcNow().UtcDateTime;
             entry = new RatingEntry
             {
@@ -154,7 +156,7 @@ public sealed class RatingStore : IRatingStore
                 SeriesId = seriesId,
             };
             user.Ratings[itemId] = entry;
-            Save(userId, user);
+            Save(userId, user, undo);
         }
 
         OnChanged(userId);
@@ -175,8 +177,9 @@ public sealed class RatingStore : IRatingStore
             }
 
             EnsureWritable(user);
+            var undo = user.Snapshot();
             user.Ratings.Remove(itemId);
-            Save(userId, user);
+            Save(userId, user, undo);
         }
 
         OnChanged(userId);
@@ -196,8 +199,9 @@ public sealed class RatingStore : IRatingStore
             }
 
             EnsureWritable(user);
+            var undo = user.Snapshot();
             user.Ratings.Remove(itemId);
-            Save(userId, user);
+            Save(userId, user, undo);
         }
 
         OnChanged(userId);
@@ -214,6 +218,7 @@ public sealed class RatingStore : IRatingStore
         lock (gate)
         {
             EnsureWritable(user);
+            var undo = user.Snapshot();
             foreach (var incoming in entries)
             {
                 if (!RatingLevels.IsValid(incoming.Value) || incoming.ItemId == Guid.Empty || !IsKnownSource(incoming.Source))
@@ -251,7 +256,7 @@ public sealed class RatingStore : IRatingStore
 
             if (added + updated > 0)
             {
-                Save(userId, user);
+                Save(userId, user, undo);
             }
         }
 
@@ -283,8 +288,9 @@ public sealed class RatingStore : IRatingStore
         lock (gate)
         {
             EnsureWritable(user);
+            var undo = user.Snapshot();
             user.Preferences = preferences;
-            Save(userId, user);
+            Save(userId, user, undo);
         }
 
         OnChanged(userId);
@@ -361,7 +367,7 @@ public sealed class RatingStore : IRatingStore
         return user;
     }
 
-    private void Save(Guid userId, UserRatings user)
+    private void Save(Guid userId, UserRatings user, Action undo)
     {
         var path = FilePath(userId);
         var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -380,6 +386,8 @@ public sealed class RatingStore : IRatingStore
         }
         catch
         {
+            // Memory must keep matching the file on disk.
+            undo();
             TryDelete(temp);
             throw;
         }
@@ -418,6 +426,22 @@ public sealed class RatingStore : IRatingStore
         public string? ReadOnlyReason { get; set; }
 
         public UserPreferences Preferences { get; set; } = new();
+
+        public Action Snapshot()
+        {
+            var ratings = new Dictionary<Guid, RatingEntry>(Ratings);
+            var preferences = Preferences;
+            return () =>
+            {
+                Ratings.Clear();
+                foreach (var pair in ratings)
+                {
+                    Ratings[pair.Key] = pair.Value;
+                }
+
+                Preferences = preferences;
+            };
+        }
     }
 
     private sealed class RatingFile

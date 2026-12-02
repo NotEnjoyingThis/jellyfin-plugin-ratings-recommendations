@@ -228,6 +228,29 @@ public sealed class RatingStoreTests : IDisposable
         Assert.NotNull(NewStore().Get(_user, _item));
     }
 
+    // docs/REVIEW.md FILE-3: a failed save must leave memory as it was (a directory in place of the file makes it fail).
+    [Fact]
+    public void FailedSave_LeavesTheRatingsUnchanged()
+    {
+        var store = NewStore();
+        store.SetExplicit(_user, _item, "Movie", RatingLevels.Good);
+        File.Delete(UserFile(_user));
+        Directory.CreateDirectory(UserFile(_user));
+        var other = Guid.NewGuid();
+
+        var t0 = Start.UtcDateTime;
+        var merged = new RatingEntry { ItemId = Guid.NewGuid(), ItemType = "Movie", Value = RatingLevels.Hate, Source = RatingSources.Explicit, CreatedUtc = t0, UpdatedUtc = t0 };
+        Assert.NotNull(Record.Exception(() => store.SetExplicit(_user, other, "Movie", RatingLevels.Amazing)));
+        Assert.NotNull(Record.Exception(() => store.Remove(_user, _item)));
+        Assert.NotNull(Record.Exception(() => store.Merge(_user, new[] { merged })));
+        Assert.NotNull(Record.Exception(() => store.SetPreferences(_user, new UserPreferences { SeriesMode = "Season" })));
+
+        Assert.Null(store.Get(_user, other));
+        Assert.Equal(RatingLevels.Good, store.Get(_user, _item)!.Value);
+        Assert.Single(store.GetAll(_user));
+        Assert.Null(store.GetPreferences(_user).SeriesMode);
+    }
+
     [Fact]
     public void NewerSchema_IsReadButNeverOverwritten()
     {
