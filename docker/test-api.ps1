@@ -94,11 +94,11 @@ foreach ($name in $targets) {
         Invoke-Jf -Srv $srv -Method Delete -Path ('/UserFavoriteItems/' + $id + '?userId=' + $family.Id) -Token $family.Token | Out-Null
     }
 
-    # PUT -> GET and native mirror (design section 4).
+    # PUT -> GET and native mirror (design section 4; deviation 46: a Favourite turned on by +3 goes away with it).
     $table = @(
         @{ Value = -3; Rating = 2; Likes = $false; Favorite = $false },
         @{ Value = 3; Rating = 10; Likes = $true; Favorite = $true },
-        @{ Value = 1; Rating = 7; Likes = $true; Favorite = $true },
+        @{ Value = 1; Rating = 7; Likes = $true; Favorite = $false },
         @{ Value = -1; Rating = 4; Likes = $false; Favorite = $false }
     )
     foreach ($row in $table) {
@@ -109,10 +109,12 @@ foreach ($name in $targets) {
         Check "native mirror $($row.Value): Rating=$($row.Rating) Likes=$($row.Likes) IsFavorite=$($row.Favorite)" ($native.Rating -eq $row.Rating -and $native.Likes -eq $row.Likes -and $native.IsFavorite -eq $row.Favorite) ("got Rating=$($native.Rating) Likes=$($native.Likes) IsFavorite=$($native.IsFavorite)")
     }
 
+    Invoke-Jf -Srv $srv -Method Put -Path ('/RatingsRecs/Ratings/' + $movie) -Token $admin.Token -Body @{ value = 3 } | Out-Null
     Invoke-Jf -Srv $srv -Method Delete -Path ('/RatingsRecs/Ratings/' + $movie) -Token $admin.Token | Out-Null
     $get = Invoke-Jf -Srv $srv -Method Get -Path ('/RatingsRecs/Ratings/' + $movie) -Token $admin.Token
     $native = Get-Native $srv $admin $movie
     Check 'DELETE -> no rating, native Rating/Likes cleared' ($null -eq $get.value -and $null -eq $native.Rating -and $null -eq $native.Likes)
+    Check 'DELETE of a +3 that set the Favourite -> Favourite off' ($native.IsFavorite -eq $false) ("got IsFavorite=$($native.IsFavorite)")
 
     # Bulk read.
     Invoke-Jf -Srv $srv -Method Put -Path ('/RatingsRecs/Ratings/' + $movie) -Token $admin.Token -Body @{ value = 1 } | Out-Null
