@@ -138,7 +138,7 @@ public sealed class RecommendationPresenter
             }
 
             var item = _library.GetItem(id);
-            if (item is not null && item.IsVisibleStandalone(user))
+            if (item is not null && _library.IsVisible(item, user))
             {
                 items.Add(item);
             }
@@ -195,7 +195,7 @@ public sealed class RecommendationPresenter
     {
         ArgumentNullException.ThrowIfNull(user);
         var source = _library.GetItem(itemId);
-        if (source is null || !source.IsVisibleStandalone(user))
+        if (source is null || !_library.IsVisible(source, user))
         {
             return null;
         }
@@ -224,7 +224,7 @@ public sealed class RecommendationPresenter
             }
 
             var item = _library.GetItem(scored.ItemId);
-            if (item is not null && item.IsVisibleStandalone(user))
+            if (item is not null && _library.IsVisible(item, user))
             {
                 page.Add((item, ExplanationDto.From(item.Id, scored.Explanation)));
             }
@@ -280,7 +280,7 @@ public sealed class RecommendationPresenter
             }
 
             var item = _library.GetItem(id);
-            if (item is not null && item.IsVisibleStandalone(user))
+            if (item is not null && _library.IsVisible(item, user))
             {
                 items.Add(item);
             }
@@ -312,7 +312,7 @@ public sealed class RecommendationPresenter
     private BaseItem? Visible(User user, Guid id)
     {
         var item = _library.GetItem(id);
-        if (item is null || !item.IsVisibleStandalone(user))
+        if (item is null || !_library.IsVisible(item, user))
         {
             return null;
         }
