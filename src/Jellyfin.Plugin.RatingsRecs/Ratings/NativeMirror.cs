@@ -55,15 +55,28 @@ public sealed class NativeMirror
             }
 
             var plan = NativeMirrorPlan.For(level, _config.Current.AmazingSetsFavorite);
+            var previousRating = data.Rating;
+            var previousFavorite = data.IsFavorite;
             data.Rating = plan.Rating;
             if (plan.IsFavorite is bool favorite)
             {
                 data.IsFavorite = favorite;
             }
 
-            using (_guard.Enter(user.Id, item.Id))
+            try
             {
-                _userData.Save(user, item, data, UserDataSaveReason.UpdateUserRating);
+                using (_guard.Enter(user.Id, item.Id))
+                {
+                    _userData.Save(user, item, data, UserDataSaveReason.UpdateUserRating);
+                }
+            }
+            catch
+            {
+                // On 10.11 'data' is Jellyfin's cached instance: undo the change so the API keeps showing what the database holds (docs/REVIEW.md UDS-2).
+                // shortcut: no automatic retry; the next rating change of the item mirrors again. Add a retry queue if failures show up in logs.
+                data.Rating = previousRating;
+                data.IsFavorite = previousFavorite;
+                throw;
             }
 
             return true;

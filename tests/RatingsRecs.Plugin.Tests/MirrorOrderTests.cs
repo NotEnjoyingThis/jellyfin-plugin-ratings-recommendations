@@ -46,6 +46,28 @@ public sealed class MirrorOrderTests : IDisposable
         Assert.Null(userData.Data.Rating);
     }
 
+    // docs/REVIEW.md UDS-2: on 10.11 GetUserData returns the cached instance; a failed save must not leave it changed.
+    [Fact]
+    public void FailedSave_LeavesTheCachedUserDataUnchanged()
+    {
+        var userData = new FailingUserData();
+        var mirror = new NativeMirror(userData, new SelfWriteGuard(), new FixedConfig(), NullLogger<NativeMirror>.Instance);
+
+        Assert.False(mirror.Apply(_user, _movie, RatingLevels.Amazing));
+
+        Assert.Null(userData.Data.Rating);
+        Assert.False(userData.Data.IsFavorite);
+    }
+
+    private sealed class FailingUserData : IUserDataGateway
+    {
+        public UserItemData Data { get; } = new() { Key = "k" };
+
+        public UserItemData? Get(User user, BaseItem item) => Data;
+
+        public void Save(User user, BaseItem item, UserItemData data, UserDataSaveReason reason) => throw new InvalidOperationException("database is locked");
+    }
+
     private sealed class BlockingUserData : IUserDataGateway
     {
         private int _saves;
