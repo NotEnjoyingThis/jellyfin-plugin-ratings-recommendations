@@ -27,5 +27,16 @@ public class WatchEventTests
         Assert.True(UserDataListener.ChangesWatchSignals(UserDataSaveReason.TogglePlayed, new Series(), Data(played: false)));
     }
 
+    // docs/REVIEW.md UDS-4: a heart set through POST /UserItems/{id}/UserData (UpdateUserData) counts too.
+    [Theory]
+    [InlineData(UserDataSaveReason.UpdateUserRating, true)]
+    [InlineData(UserDataSaveReason.UpdateUserData, true)]
+    [InlineData(UserDataSaveReason.PlaybackProgress, false)]
+    [InlineData(UserDataSaveReason.Import, false)]
+    public void FavouriteChanges_ComeFromRatingAndUserDataUpdates(UserDataSaveReason reason, bool carries)
+    {
+        Assert.Equal(carries, UserDataListener.CarriesFavourite(reason));
+    }
+
     private static UserItemData Data(bool played) => new() { Key = "k", Played = played };
 }

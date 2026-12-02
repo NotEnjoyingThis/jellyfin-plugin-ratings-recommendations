@@ -78,6 +78,16 @@ public sealed class UserDataListener : IHostedService
         return video && (reason == UserDataSaveReason.TogglePlayed || data.Played);
     }
 
+    /// <summary>
+    /// Determines whether a save can carry a favourite change from a client: the heart and rating endpoints
+    /// (<c>UpdateUserRating</c>) and the generic <c>POST /UserItems/{id}/UserData</c> (<c>UpdateUserData</c>,
+    /// docs/REVIEW.md UDS-4). The event does not say which field changed, so <see cref="ImplicitFavoriteRule"/> stays idempotent.
+    /// </summary>
+    /// <param name="reason">The save reason.</param>
+    /// <returns><c>true</c> for the reasons that may change <c>IsFavorite</c>.</returns>
+    public static bool CarriesFavourite(UserDataSaveReason reason)
+        => reason is UserDataSaveReason.UpdateUserRating or UserDataSaveReason.UpdateUserData;
+
     private void OnUserDataSaved(object? sender, UserDataSaveEventArgs e)
     {
         try
@@ -97,7 +107,7 @@ public sealed class UserDataListener : IHostedService
                 return;
             }
 
-            if (e.SaveReason != UserDataSaveReason.UpdateUserRating)
+            if (!CarriesFavourite(e.SaveReason))
             {
                 return;
             }
