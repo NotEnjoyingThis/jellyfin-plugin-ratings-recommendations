@@ -44,7 +44,9 @@ public sealed class RatingStore : IRatingStore
         _directory = directory;
         _logger = logger;
         _clock = clock;
-        Directory.CreateDirectory(directory);
+
+        // No I/O here: the store is built while Jellyfin starts, and an exception would stop it (docs/REVIEW.md FILE-5).
+        // The folder is created by the first save.
     }
 
     /// <inheritdoc />
@@ -404,6 +406,8 @@ public sealed class RatingStore : IRatingStore
 
         try
         {
+            Directory.CreateDirectory(_directory);
+
             // Data on disk before the rename, so a crash leaves the old file or the new one, never an empty one.
             using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))
             {

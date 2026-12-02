@@ -44,6 +44,19 @@ public sealed class RatingStoreTests : IDisposable
         Assert.Equal(DateTimeKind.Utc, read.CreatedUtc.Kind);
     }
 
+    // docs/REVIEW.md FILE-5: an unusable folder must not stop Jellyfin from starting; the first write reports it.
+    [Fact]
+    public void UnusableFolder_FailsOnTheFirstWriteNotAtStartup()
+    {
+        var blocker = Path.Combine(_dir.Path, "file");
+        File.WriteAllText(blocker, "x");
+
+        var store = new RatingStore(Path.Combine(blocker, "ratings"), NullLogger<RatingStore>.Instance, _clock);
+
+        Assert.Null(store.Get(_user, _item));
+        Assert.ThrowsAny<IOException>(() => store.SetExplicit(_user, _item, "Movie", RatingLevels.Good));
+    }
+
     [Fact]
     public void Get_Unrated_ReturnsNull()
     {
