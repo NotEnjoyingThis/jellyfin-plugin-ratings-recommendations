@@ -76,6 +76,20 @@ public class RecommendationEngineTests
         Assert.Equal("Alien", explanation.BecauseOfName);
     }
 
+    // docs/REVIEW.md ENG-4: a title only watched is never shown as "because you liked X".
+    [Fact]
+    public void Explanation_IgnoresWatchSignals()
+    {
+        var request = ExampleRequest() with
+        {
+            Ratings = [new UserRating { ItemId = Id("Alien"), Value = 0.5, TimestampUtc = Now, IsWatchSignal = true }],
+        };
+
+        var result = RecommendationEngine.Recommend(request);
+
+        Assert.All(result.Items, i => Assert.Null(i.Explanation.BecauseOfItemId));
+    }
+
     // ---------- Formulas ----------
 
     [Fact]

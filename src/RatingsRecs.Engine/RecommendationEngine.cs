@@ -257,7 +257,7 @@ public static class RecommendationEngine
         // "Because you loved X": the best-rated liked item that shares the top feature.
         var lead = top[0].Feature;
         var because = ratings
-            .Where(r => r.Value > 0 && (r.IsLoved || !r.IsExplicit))
+            .Where(r => r.Value > 0 && !r.IsWatchSignal && (r.IsLoved || !r.IsExplicit))
             .Where(r => index.Features(r.ItemId).Contains(lead))
             .OrderByDescending(r => r.IsExplicit)
             .ThenByDescending(r => r.Value)
