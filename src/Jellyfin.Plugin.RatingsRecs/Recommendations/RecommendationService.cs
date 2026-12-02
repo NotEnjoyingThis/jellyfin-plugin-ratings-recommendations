@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Jellyfin.Plugin.RatingsRecs.Compat;
 using Jellyfin.Plugin.RatingsRecs.Configuration;
 using Jellyfin.Plugin.RatingsRecs.Ratings;
+using MediaBrowser.Controller.Entities.TV;
 using Microsoft.Extensions.Logging;
 using RatingsRecs.Engine;
 
@@ -70,25 +71,7 @@ public sealed class RecommendationService : IDisposable
     /// <param name="userId">The user.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    public async Task ComputeAsync(Guid userId, CancellationToken cancellationToken)
-    {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            var user = _users.GetUser(userId);
-            if (user is null)
-            {
-                _cache.TryRemove(userId, out _);
-                return;
-            }
-
-            ComputeCore(user, cancellationToken);
-        }
-        finally
-        {
-            _gate.Release();
-        }
-    }
+    public Task ComputeAsync(Guid userId, CancellationToken cancellationToken) => ComputeAsync(userId, null, cancellationToken);
 
     /// <summary>
     /// Recomputes the recommendations of every user.
@@ -107,9 +90,12 @@ public sealed class RecommendationService : IDisposable
 
         try
         {
+            // Read once for the whole pass: the credits report and every user in whole-series mode (docs/REVIEW.md PERF-2).
+            IReadOnlyList<Episode>? episodes = null;
             try
             {
-                CreditsReport = _snapshots.CreditsReport();
+                episodes = _snapshots.AllEpisodes();
+                CreditsReport = _snapshots.CreditsReport(episodes);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
@@ -124,7 +110,7 @@ public sealed class RecommendationService : IDisposable
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
-                    await ComputeAsync(users[i].Id, cancellationToken).ConfigureAwait(false);
+                    await ComputeAsync(users[i].Id, episodes, cancellationToken).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
                 {
@@ -161,14 +147,34 @@ public sealed class RecommendationService : IDisposable
     /// <inheritdoc />
     public void Dispose() => _gate.Dispose();
 
-    private void ComputeCore(Jellyfin.Database.Implementations.Entities.User user, CancellationToken cancellationToken)
+    private async Task ComputeAsync(Guid userId, IReadOnlyList<Episode>? libraryEpisodes, CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var user = _users.GetUser(userId);
+            if (user is null)
+            {
+                _cache.TryRemove(userId, out _);
+                return;
+            }
+
+            ComputeCore(user, libraryEpisodes, cancellationToken);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private void ComputeCore(Jellyfin.Database.Implementations.Entities.User user, IReadOnlyList<Episode>? libraryEpisodes, CancellationToken cancellationToken)
     {
         var total = Stopwatch.StartNew();
         var config = _config.Current;
         var now = _clock.GetUtcNow().UtcDateTime;
         var mode = SeriesModes.Effective(config, _store.GetPreferences(user.Id));
         var settings = EngineSettingsFactory.From(config);
-        var snapshot = _snapshots.Build(user, SeriesModes.SeasonsRateable(mode), settings);
+        var snapshot = _snapshots.Build(user, SeriesModes.SeasonsRateable(mode), settings, libraryEpisodes);
         cancellationToken.ThrowIfCancellationRequested();
         var stored = _store.GetAll(user.Id);
         var signals = SignalBuilder.Build(stored, snapshot.Facts, config, now);

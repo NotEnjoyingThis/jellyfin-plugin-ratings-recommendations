@@ -38,8 +38,10 @@ public sealed class LibrarySnapshotBuilder
     /// <param name="user">The user.</param>
     /// <param name="includeSeasons">Whether to add seasons with features aggregated from their episodes (per-season modes).</param>
     /// <param name="settings">The engine settings (season feature limits).</param>
+    /// <param name="libraryEpisodes">Every episode of the server, read once per full recomputation (<see cref="AllEpisodes"/>),
+    /// or <c>null</c> to query the user's own.</param>
     /// <returns>The snapshot.</returns>
-    public LibrarySnapshot Build(User user, bool includeSeasons, EngineSettings settings)
+    public LibrarySnapshot Build(User user, bool includeSeasons, EngineSettings settings, IReadOnlyList<Episode>? libraryEpisodes = null)
     {
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(settings);
@@ -52,7 +54,20 @@ public sealed class LibrarySnapshotBuilder
         // Series and seasons are "watched" when all their (real, not missing) episodes are: computed here because the
         // IsPlayed query filter ignores folders on Jellyfin 10.11 (see docs/NOTES.md).
         var playedEpisodes = _library.GetItems(user, [BaseItemKind.Episode], isPlayed: true).OfType<Episode>().Where(e => !e.IsVirtualItem).ToList();
-        var allEpisodes = _library.GetItems(user, [BaseItemKind.Episode], withUserData: false).OfType<Episode>().Where(e => !e.IsVirtualItem).ToList();
+        // Whole-series mode only needs the episode count of the series the user started: taken from the episodes shared by
+        // the full recomputation and checked against the user's access (parental control), instead of loading every
+        // episode again for every user (docs/REVIEW.md PERF-2). Per-season modes need the user's own episodes.
+        List<Episode> allEpisodes;
+        if (!includeSeasons && libraryEpisodes is not null)
+        {
+            var started = playedEpisodes.Select(e => e.SeriesId).ToHashSet();
+            allEpisodes = libraryEpisodes.Where(e => started.Contains(e.SeriesId) && _library.IsVisible(e, user)).ToList();
+        }
+        else
+        {
+            allEpisodes = _library.GetItems(user, [BaseItemKind.Episode], withUserData: false).OfType<Episode>().Where(e => !e.IsVirtualItem).ToList();
+        }
+
         var episodesPerSeries = allEpisodes
             .GroupBy(e => e.SeriesId)
             .ToDictionary(g => g.Key, g => g.Count());
@@ -129,12 +144,20 @@ public sealed class LibrarySnapshotBuilder
     }
 
     /// <summary>
+    /// Gets every real (not missing) episode of the server, without user data.
+    /// </summary>
+    /// <returns>The episodes.</returns>
+    public IReadOnlyList<Episode> AllEpisodes()
+        => _library.GetItems(null, [BaseItemKind.Episode], withUserData: false).OfType<Episode>().Where(e => !e.IsVirtualItem).ToList();
+
+    /// <summary>
     /// Counts the seasons of the whole library that have no per-episode credits (settings page warning).
     /// </summary>
+    /// <param name="episodes">Every episode of the server (<see cref="AllEpisodes"/>).</param>
     /// <returns>The report.</returns>
-    public SeasonCreditsReport CreditsReport()
+    public SeasonCreditsReport CreditsReport(IReadOnlyList<Episode> episodes)
     {
-        var episodes = _library.GetItems(null, [BaseItemKind.Episode], withUserData: false).OfType<Episode>().Where(e => !e.IsVirtualItem).ToList();
+        ArgumentNullException.ThrowIfNull(episodes);
         var people = _library.GetPeople(episodes);
         var seasons = _library.GetItems(null, [BaseItemKind.Season], withUserData: false).Select(s => s.Id).ToList();
         var bySeason = episodes.GroupBy(e => e.SeasonId).ToDictionary(g => g.Key, g => g.Select(e => Credits(e, people)).ToList());
