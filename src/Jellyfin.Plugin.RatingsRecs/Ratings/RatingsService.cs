@@ -21,8 +21,6 @@ public sealed class RatingsService
 {
     private const int MaxReportedUnmatched = 20;
 
-    private static readonly BaseItemKind[] MatchableKinds = [BaseItemKind.Movie, BaseItemKind.Series];
-
     private readonly IRatingStore _store;
     private readonly NativeMirror _mirror;
     private readonly ILibraryGateway _library;
@@ -154,7 +152,7 @@ public sealed class RatingsService
         var alreadyRated = 0;
         var now = _clock.GetUtcNow().UtcDateTime;
         var toImport = new List<(BaseItem Item, RatingEntry Entry)>();
-        foreach (var item in _library.GetItems(user, MatchableKinds, isFavorite: true))
+        foreach (var item in _library.GetItems(user, RateableItems.Kinds, isFavorite: true))
         {
             var itemType = RateableItems.GetItemType(item);
             if (itemType is null)
@@ -238,7 +236,7 @@ public sealed class RatingsService
     {
         ArgumentNullException.ThrowIfNull(user);
         var parsed = RatingsCsv.Parse(csv, _clock.GetUtcNow().UtcDateTime);
-        var matcher = new Lazy<ItemMatcher>(() => new ItemMatcher(_library.GetItems(user, MatchableKinds)));
+        var matcher = new Lazy<ItemMatcher>(() => new ItemMatcher(_library.GetItems(user, RateableItems.Kinds)));
         var now = _clock.GetUtcNow().UtcDateTime;
         var matched = new List<(RatingEntry Entry, BaseItem Item)>();
         var unmatched = new List<string>();

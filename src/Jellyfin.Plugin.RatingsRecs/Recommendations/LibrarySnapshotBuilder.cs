@@ -4,6 +4,7 @@ using System.Linq;
 using Jellyfin.Data.Enums;
 using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Plugin.RatingsRecs.Compat;
+using Jellyfin.Plugin.RatingsRecs.Ratings;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.TV;
 using RatingsRecs.Engine;
@@ -16,8 +17,6 @@ namespace Jellyfin.Plugin.RatingsRecs.Recommendations;
 /// </summary>
 public sealed class LibrarySnapshotBuilder
 {
-    private static readonly BaseItemKind[] Rateable = [BaseItemKind.Movie, BaseItemKind.Series];
-
     private readonly ILibraryGateway _library;
     private readonly IUserDataGateway _userData;
 
@@ -45,7 +44,7 @@ public sealed class LibrarySnapshotBuilder
     {
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(settings);
-        var items = _library.GetItems(user, Rateable, withUserData: false);
+        var items = _library.GetItems(user, RateableItems.Kinds, withUserData: false);
         var people = _library.GetPeople(items);
         var collections = CollectionsByItem(user);
 
