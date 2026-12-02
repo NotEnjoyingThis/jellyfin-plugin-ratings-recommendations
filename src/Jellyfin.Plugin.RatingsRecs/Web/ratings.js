@@ -16,6 +16,8 @@
     var BOOT = window.RatingsRecsBootstrap || {};
     var LOG_PREFIX = '[RatingsRecs]';
     var PREFS_TTL_MS = 60000;
+    // Ratings changed on another device show up after this long (badges), or at once on the item page.
+    var RATINGS_TTL_MS = 5 * 60000;
     var LEVELS = [
         { value: -3, cls: 'hate', icon: 'down2' },
         { value: -1, cls: 'watchable', icon: 'down' },
@@ -70,6 +72,7 @@
     var state = {
         userId: null,
         ratings: {},
+        ratingsAt: 0,
         types: {},
         pending: {},
         seq: {},
@@ -1692,6 +1695,22 @@
         }, 80);
     }
 
+    // Ratings are cached per page view: the open item is read again on every visit, everything else after
+    // RATINGS_TTL_MS, so a rating changed on another device does not stay stale for days (docs/REVIEW.md WEB-5).
+    function forgetStaleRatings() {
+        var now = Date.now();
+        if (now - state.ratingsAt > RATINGS_TTL_MS) {
+            state.ratings = {};
+            state.ratingsAt = now;
+            return;
+        }
+
+        var id = idFromLocation();
+        if (id && !state.pending[id]) {
+            delete state.ratings[id];
+        }
+    }
+
     // A popup left open would float over the next page (docs/REVIEW.md WEB-3).
     function onNavigate() {
         if (state.openWidget) {
@@ -1726,6 +1745,7 @@
                 state.homeStale = true;
                 state.waitUntil = {};
                 state.retries = {};
+                forgetStaleRatings();
                 onNavigate();
             }, true);
             window.addEventListener('hashchange', onNavigate);
