@@ -577,6 +577,8 @@
             return;
         }
 
+        // Moving the bar drops the focus it holds: give it back to the toggle so Tab continues from there.
+        var hadFocus = bar.contains(document.activeElement);
         bar.hidden = true;
         root.appendChild(bar);
         root.classList.remove('rr-open');
@@ -586,7 +588,7 @@
             state.openWidget = null;
         }
 
-        if (returnFocus) {
+        if (returnFocus || hadFocus) {
             toggle.focus();
         }
     }
@@ -610,7 +612,8 @@
         toggle.addEventListener('click', function (e) {
             e.preventDefault();
             if (bar.hidden) {
-                open(root, e.detail === 0);
+                // Keyboard, or touch (screen readers): focus the current level, it lives at the end of <body>.
+                open(root, e.detail === 0 || !hoverCapable);
             } else if (!hoverCapable || e.detail === 0) {
                 close(root, false);
             }
@@ -669,7 +672,7 @@
                     close(root, true);
                     return;
                 case 'Tab':
-                    close(root, false);
+                    close(root, true);
                     return;
                 default:
                     return;
@@ -704,7 +707,14 @@
     });
 
     window.addEventListener('scroll', function () {
-        if (state.openWidget) {
+        if (!state.openWidget) {
+            return;
+        }
+
+        // A screen reader scrolls to the focused level: follow it instead of closing.
+        if (state.openWidget.__rrBar.contains(document.activeElement)) {
+            positionBar(state.openWidget);
+        } else {
             close(state.openWidget, false);
         }
     }, true);
