@@ -146,8 +146,9 @@ public sealed class RatingsService
     public FavoritesImportResult ImportFavorites(User user)
     {
         ArgumentNullException.ThrowIfNull(user);
-        var imported = 0;
         var alreadyRated = 0;
+        var now = _clock.GetUtcNow().UtcDateTime;
+        var toImport = new List<(BaseItem Item, RatingEntry Entry)>();
         foreach (var item in _library.GetItems(user, MatchableKinds, isFavorite: true))
         {
             var itemType = RateableItems.GetItemType(item);
@@ -156,19 +157,38 @@ public sealed class RatingsService
                 continue;
             }
 
-            if (_store.Get(user.Id, item.Id) is { IsExplicit: true })
+            var existing = _store.Get(user.Id, item.Id);
+            if (existing is { IsExplicit: true })
             {
                 alreadyRated++;
                 continue;
             }
 
-            lock (Gate(user.Id))
+            toImport.Add((item, new RatingEntry
             {
-                _store.SetExplicit(user.Id, item.Id, itemType, RatingLevels.Amazing);
-                _mirror.Apply(user, item, RatingLevels.Amazing);
-            }
+                ItemId = item.Id,
+                ItemType = itemType,
+                Value = RatingLevels.Amazing,
+                Source = RatingSources.Explicit,
+                CreatedUtc = existing?.CreatedUtc ?? now,
+                // Merge keeps the newer entry: never older than the implicit rating it replaces.
+                UpdatedUtc = existing is not null && existing.UpdatedUtc >= now ? existing.UpdatedUtc.AddTicks(1) : now,
+            }));
+        }
 
-            imported++;
+        // One write of the rating file for the whole import (Merge), then the native mirror.
+        int imported;
+        lock (Gate(user.Id))
+        {
+            var merge = _store.Merge(user.Id, toImport.Select(i => i.Entry));
+            imported = merge.Added + merge.Updated;
+            foreach (var (item, _) in toImport)
+            {
+                if (_store.Get(user.Id, item.Id) is { IsExplicit: true, Value: RatingLevels.Amazing })
+                {
+                    _mirror.Apply(user, item, RatingLevels.Amazing);
+                }
+            }
         }
 
         _logger.LogInformation("Imported {Count} Favourites as +3 for user {UserId} ({Already} already rated)", imported, user.Id, alreadyRated);
