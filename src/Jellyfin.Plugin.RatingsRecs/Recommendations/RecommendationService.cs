@@ -141,6 +141,7 @@ public sealed class RecommendationService : IDisposable
 
             _profileItems.Keep(users.SelectMany(u => _store.GetAll(u.Id)).Select(r => r.ItemId).ToHashSet());
             _profileItems.Save();
+            _logger.LogInformation("Recommendations recomputed for {Users} users", users.Count);
         }
         finally
         {
@@ -199,9 +200,10 @@ public sealed class RecommendationService : IDisposable
             Context = context,
         };
 
-        _logger.LogInformation(
-            "Recommendations for {User}: {Count} candidates from {Library} items and {Signals} signals, engine {EngineMs} ms, total {TotalMs} ms",
-            user.Username,
+        // The user id, at Debug: user names do not belong in logs that people paste in public issues (docs/REVIEW.md QUAL-6).
+        _logger.LogDebug(
+            "Recommendations for user {UserId}: {Count} candidates from {Library} items and {Signals} signals, engine {EngineMs} ms, total {TotalMs} ms",
+            user.Id,
             result.Items.Count,
             snapshot.Items.Count,
             signals.Count,
