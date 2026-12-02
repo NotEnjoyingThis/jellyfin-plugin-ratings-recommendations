@@ -12,6 +12,18 @@ namespace Jellyfin.Plugin.RatingsRecs.Ratings;
 public static class RatingsCsv
 {
     /// <summary>
+    /// The most data rows accepted in one import.
+    /// </summary>
+    public const int MaxRows = 20_000;
+
+    /// <summary>
+    /// The most invalid lines reported before the parser stops.
+    /// </summary>
+    public const int MaxErrors = 1_000;
+
+    private const int MaxEchoed = 80;
+
+    /// <summary>
     /// The exported columns, in order.
     /// </summary>
     public static readonly IReadOnlyList<string> Columns =
@@ -64,14 +76,15 @@ public static class RatingsCsv
         ArgumentNullException.ThrowIfNull(text);
         var rows = new List<RatingCsvRow>();
         var errors = new List<CsvError>();
-        var records = ReadRecords(text.TrimStart('﻿')).ToList();
-        if (records.Count == 0)
+        using var records = ReadRecords(text.TrimStart('﻿')).GetEnumerator();
+        if (!records.MoveNext())
         {
             errors.Add(new CsvError(1, "Empty file."));
             return new CsvParseResult(rows, errors);
         }
 
-        var header = records[0].Fields.Select(f => f.Trim()).ToList();
+        var first = records.Current;
+        var header = first.Fields.Select(f => f.Trim()).ToList();
         int Col(string name) => header.FindIndex(h => string.Equals(h, name, StringComparison.OrdinalIgnoreCase));
         int iId = Col("itemId"), iType = Col("itemType"), iValue = Col("value"), iSource = Col("source"),
             iCreated = Col("createdUtc"), iUpdated = Col("updatedUtc"), iSeries = Col("seriesId"), iName = Col("name"),
@@ -79,15 +92,25 @@ public static class RatingsCsv
 
         if (iType < 0 || iValue < 0 || (iId < 0 && iName < 0))
         {
-            errors.Add(new CsvError(records[0].Line, "Missing required columns: itemType, value and itemId or name."));
+            errors.Add(new CsvError(first.Line, "Missing required columns: itemType, value and itemId or name."));
             return new CsvParseResult(rows, errors);
         }
 
-        foreach (var record in records.Skip(1))
+        var count = 0;
+        while (records.MoveNext())
         {
+            var record = records.Current;
             if (record.Fields.All(string.IsNullOrWhiteSpace))
             {
                 continue;
+            }
+
+            // Bounded work inside the HTTP request: refuse huge files instead of importing a part of them.
+            if (++count > MaxRows)
+            {
+                rows.Clear();
+                errors.Add(new CsvError(record.Line, string.Create(CultureInfo.InvariantCulture, $"Too many rows: at most {MaxRows} per import. Split the file.")));
+                break;
             }
 
             string Get(int index) => index >= 0 && index < record.Fields.Count ? record.Fields[index].Trim() : string.Empty;
@@ -100,10 +123,26 @@ public static class RatingsCsv
             else
             {
                 errors.Add(new CsvError(record.Line, error));
+                if (errors.Count >= MaxErrors)
+                {
+                    errors.Add(new CsvError(record.Line, "Too many invalid lines: the rest of the file was not read."));
+                    break;
+                }
             }
         }
 
         return new CsvParseResult(rows, errors);
+    }
+
+    /// <summary>
+    /// Shortens a value echoed back in a message.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>At most <see cref="MaxEchoed"/> characters.</returns>
+    public static string Echo(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return value.Length <= MaxEchoed ? value : value[..MaxEchoed] + "…";
     }
 
     private static string? TryBuildRow(
@@ -127,7 +166,7 @@ public static class RatingsCsv
         var itemId = Guid.Empty;
         if (idText.Length > 0 && !Guid.TryParse(idText, out itemId))
         {
-            return "Invalid itemId '" + idText + "'.";
+            return "Invalid itemId '" + Echo(idText) + "'.";
         }
 
         var name = get(iName);
@@ -139,19 +178,19 @@ public static class RatingsCsv
         var type = AcceptedTypes.FirstOrDefault(t => string.Equals(t, get(iType), StringComparison.OrdinalIgnoreCase));
         if (type is null)
         {
-            return "Invalid itemType '" + get(iType) + "' (Movie, Series or Season).";
+            return "Invalid itemType '" + Echo(get(iType)) + "' (Movie, Series or Season).";
         }
 
         if (!int.TryParse(get(iValue), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var value) || !RatingLevels.IsValid(value))
         {
-            return "Invalid value '" + get(iValue) + "' (-3, -1, 1 or 3).";
+            return "Invalid value '" + Echo(get(iValue)) + "' (-3, -1, 1 or 3).";
         }
 
         var sourceText = get(iSource);
         var source = sourceText.Length == 0 ? RatingSources.Explicit : sourceText.ToLowerInvariant();
         if (source is not (RatingSources.Explicit or RatingSources.Implicit))
         {
-            return "Invalid source '" + sourceText + "'.";
+            return "Invalid source '" + Echo(sourceText) + "'.";
         }
 
         if (!TryParseDate(get(iCreated), out var created) || !TryParseDate(get(iUpdated), out var updated))
@@ -165,7 +204,7 @@ public static class RatingsCsv
         {
             if (!Guid.TryParse(seriesText, out var parsedSeries))
             {
-                return "Invalid seriesId '" + seriesText + "'.";
+                return "Invalid seriesId '" + Echo(seriesText) + "'.";
             }
 
             seriesId = parsedSeries;
@@ -176,7 +215,7 @@ public static class RatingsCsv
         {
             if (!int.TryParse(get(iYear), NumberStyles.None, CultureInfo.InvariantCulture, out var parsedYear))
             {
-                return "Invalid year '" + get(iYear) + "'.";
+                return "Invalid year '" + Echo(get(iYear)) + "'.";
             }
 
             year = parsedYear;

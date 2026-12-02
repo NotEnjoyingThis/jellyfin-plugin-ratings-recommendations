@@ -189,18 +189,24 @@ public class RatingsController : ControllerBase
             return Problem(statusCode: StatusCodes.Status413PayloadTooLarge, detail: "CSV larger than 10 MB.");
         }
 
-        string csv;
+        // Read in small blocks: memory grows with the body actually sent, never a fixed 10 MB buffer.
+        var text = new StringBuilder();
         using (var reader = new StreamReader(Request.Body, Encoding.UTF8))
         {
-            var buffer = new char[MaxCsvBytes + 1];
-            var read = await reader.ReadBlockAsync(buffer.AsMemory(), HttpContext.RequestAborted).ConfigureAwait(false);
-            if (read > MaxCsvBytes)
+            var buffer = new char[16 * 1024];
+            int read;
+            while ((read = await reader.ReadAsync(buffer.AsMemory(), HttpContext.RequestAborted).ConfigureAwait(false)) > 0)
             {
-                return Problem(statusCode: StatusCodes.Status413PayloadTooLarge, detail: "CSV larger than 10 MB.");
-            }
+                if (text.Length + read > MaxCsvBytes)
+                {
+                    return Problem(statusCode: StatusCodes.Status413PayloadTooLarge, detail: "CSV larger than 10 MB.");
+                }
 
-            csv = new string(buffer, 0, read);
+                text.Append(buffer, 0, read);
+            }
         }
+
+        var csv = text.ToString();
 
         if (string.IsNullOrWhiteSpace(csv))
         {

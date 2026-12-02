@@ -27,6 +27,29 @@ public class RatingsCsvTests
         TmdbId = "42",
     };
 
+    // docs/REVIEW.md API-3: the import is bounded in rows and errors, and never echoes long input back.
+    [Fact]
+    public void Parse_RejectsTooManyRows()
+    {
+        var csv = "itemType,value,name\r\n" + string.Concat(Enumerable.Repeat("Movie,1,Film\r\n", RatingsCsv.MaxRows + 1));
+
+        var parsed = RatingsCsv.Parse(csv);
+
+        Assert.Empty(parsed.Rows);
+        Assert.Contains(parsed.Errors, e => e.Message.Contains(RatingsCsv.MaxRows.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Parse_StopsAfterTooManyErrorsAndTruncatesEchoedValues()
+    {
+        var csv = "itemType,value,name\r\n" + "Movie," + new string('9', 10_000) + ",Film\r\n" + string.Concat(Enumerable.Repeat("Movie,7,Film\r\n", 5_000));
+
+        var parsed = RatingsCsv.Parse(csv);
+
+        Assert.True(parsed.Errors.Count <= RatingsCsv.MaxErrors + 1);
+        Assert.All(parsed.Errors, e => Assert.True(e.Message.Length <= 120, e.Message.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+    }
+
     [Fact]
     public void WriteThenParse_RoundTrips_IncludingQuotesCommasAndNewlines()
     {

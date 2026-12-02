@@ -253,7 +253,7 @@ public sealed class RatingsService
 
             if (item is null)
             {
-                unmatched.Add(row.Name ?? row.Entry.ItemId.ToString());
+                unmatched.Add(RatingsCsv.Echo(row.Name ?? row.Entry.ItemId.ToString()));
                 continue;
             }
 
