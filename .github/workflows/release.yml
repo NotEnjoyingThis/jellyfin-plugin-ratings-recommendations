@@ -65,8 +65,13 @@ jobs:
 
       - name: Add the versions to manifest.json on main
         run: |
+          # The entries must describe the zips built from the tag, not main's later build.yaml or CHANGELOG.md.
+          cp build.yaml "$RUNNER_TEMP/tag-build.yaml"
+          cp CHANGELOG.md "$RUNNER_TEMP/tag-CHANGELOG.md"
+          cp scripts/release.mjs "$RUNNER_TEMP/release.mjs"
           git checkout -B main origin/main
-          node scripts/release.mjs manifest --tag "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --timestamp "$RELEASE_TIMESTAMP"
+          node "$RUNNER_TEMP/release.mjs" manifest --tag "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --timestamp "$RELEASE_TIMESTAMP" \
+            --build-yaml "$RUNNER_TEMP/tag-build.yaml" --changelog "$RUNNER_TEMP/tag-CHANGELOG.md"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add manifest.json

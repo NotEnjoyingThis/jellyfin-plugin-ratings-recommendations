@@ -127,7 +127,7 @@ function option(args, name, fallback) {
     return fallback;
 }
 
-async function main(argv) {
+export async function main(argv) {
     const [command, ...args] = argv;
     if (command === 'notes') {
         process.stdout.write(extractNotes(readFileSync('CHANGELOG.md', 'utf8'), args[0]) + '\n');
@@ -139,7 +139,8 @@ async function main(argv) {
         const { semver, plugin } = versionFromTag(tag);
         const artifacts = option(args, 'artifacts', 'artifacts');
         const manifestPath = option(args, 'manifest', 'manifest.json');
-        const builds = readBuilds(readFileSync('build.yaml', 'utf8'));
+        // build.yaml and CHANGELOG.md of the tag (copied before main is checked out), so the entries match the zips.
+        const builds = readBuilds(readFileSync(option(args, 'build-yaml', 'build.yaml'), 'utf8'));
         const checksums = {};
         for (const build of builds) {
             const name = zipName(plugin, build.id);
@@ -150,7 +151,7 @@ async function main(argv) {
             tag,
             repo: option(args, 'repo'),
             timestamp: option(args, 'timestamp'),
-            changelog: extractNotes(readFileSync('CHANGELOG.md', 'utf8'), semver),
+            changelog: extractNotes(readFileSync(option(args, 'changelog', 'CHANGELOG.md'), 'utf8'), semver),
             builds,
             checksums,
         });
@@ -184,7 +185,7 @@ async function main(argv) {
         return;
     }
 
-    throw new Error('Usage: release.mjs notes <X.Y.Z> | manifest --tag vX.Y.Z --repo owner/name --timestamp ISO | verify --tag vX.Y.Z');
+    throw new Error('Usage: release.mjs notes <X.Y.Z> | manifest --tag vX.Y.Z --repo owner/name --timestamp ISO [--build-yaml file] [--changelog file] | verify --tag vX.Y.Z');
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {

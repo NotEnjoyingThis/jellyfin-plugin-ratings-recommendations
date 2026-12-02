@@ -1,8 +1,10 @@
 // Tests for scripts/release.mjs: node --test scripts/release.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { addVersions, extractNotes, readBuilds, versionFromTag, zipName } from './release.mjs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { addVersions, extractNotes, main, readBuilds, versionFromTag, zipName } from './release.mjs';
 
 const changelog = `# Changelog
 
@@ -72,4 +74,28 @@ test('the same version cannot be added twice, and checksums are required', () =>
     addVersions(m, { tag: 'v1.0.0', repo: 'o/r', timestamp: 't', changelog: 'c', builds, checksums: checksums('1.0.0.0') });
     assert.throws(() => addVersions(m, { tag: 'v1.0.0', repo: 'o/r', timestamp: 't', changelog: 'c', builds, checksums: checksums('1.0.0.0') }), /already has/);
     assert.throws(() => addVersions(manifest(), { tag: 'v2.0.0', repo: 'o/r', timestamp: 't', changelog: 'c', builds, checksums: {} }), /MD5/);
+});
+
+// docs/REVIEW.md PIPE-2: the manifest entries come from the tag's build.yaml and CHANGELOG.md, not from main's.
+test('manifest uses the build.yaml and CHANGELOG.md it is given', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rr-release-'));
+    try {
+        const tagBuilds = 'builds:\n  - id: "jf10.11"\n    framework: "net9.0"\n    targetAbi: "10.11.9.0"\n  - id: "jf12"\n    framework: "net10.0"\n    targetAbi: "12.0.0.0"\n';
+        writeFileSync(join(dir, 'tag-build.yaml'), tagBuilds);
+        writeFileSync(join(dir, 'tag-CHANGELOG.md'), changelog);
+        writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifest()));
+        for (const id of ['jf10.11', 'jf12']) {
+            writeFileSync(join(dir, `${zipName('1.1.0.0', id)}.md5`), 'a'.repeat(32) + '  x.zip\n');
+        }
+
+        await main(['manifest', '--tag', 'v1.1.0', '--repo', 'o/r', '--timestamp', 't',
+            '--artifacts', dir, '--manifest', join(dir, 'manifest.json'),
+            '--build-yaml', join(dir, 'tag-build.yaml'), '--changelog', join(dir, 'tag-CHANGELOG.md')]);
+
+        const written = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
+        assert.deepEqual(written[0].versions.map((v) => v.targetAbi), ['12.0.0.0', '10.11.9.0']);
+        assert.match(written[0].versions[0].changelog, /Something/);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
 });
