@@ -8,6 +8,21 @@ The section of each version is used for the GitHub Release notes and the `change
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-02
+
+### Fixed
+- `GET /RatingsRecs/Ratings?itemIds=` accepts at most 200 ids: with more, the URL was longer than the server accepts
+  and the answer was `414 URI Too Long` instead of a clear error. The web client already sends 100 at a time.
+- Deleting a user while one of their ratings is being saved no longer leaves that user's rating file behind.
+- A Favourite turned on by a +3 and then removed and added again in another app is now yours: lowering or removing the
+  +3 no longer turns it off.
+- CSV import and "copy to seasons" follow the same Favourite rule as a rating given on the item's page: a +3 that turns
+  the heart on turns it off again when it goes, and an import that lowers such a +3 turns the heart off. Before, an
+  import could make the plugin forget a heart it had turned on.
+
+### Changed
+- The release workflow also runs the web client tests before publishing.
+
 ## [1.0.1] - 2026-12-02
 
 ### Security
