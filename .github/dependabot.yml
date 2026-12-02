@@ -1,0 +1,7 @@
+version: 2
+updates:
+  # Keeps the SHA-pinned GitHub Actions up to date (docs/REVIEW.md PIPE-3).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

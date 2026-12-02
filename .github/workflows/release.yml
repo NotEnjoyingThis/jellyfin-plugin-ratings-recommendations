@@ -2,6 +2,8 @@ name: Release
 
 # Releasing = add a "## [X.Y.Z] - date" section to CHANGELOG.md on main, then push the tag vX.Y.Z (design section 10.4).
 # This workflow builds both zips, publishes the GitHub Release and adds the new versions to manifest.json on main.
+# Least privilege: "build" runs every build tool with a read-only token that is not kept in .git/config; only "publish",
+# which builds nothing, can write. Actions are pinned to full commit SHAs.
 
 on:
   push:
@@ -9,41 +11,46 @@ on:
       - 'v*.*.*'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      timestamp: ${{ steps.tag.outputs.timestamp }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: |
             9.0.x
             10.0.x
 
       - name: Check the tag
+        id: tag
         run: |
           git fetch origin main
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "The tag must point to a commit on main"; exit 1; }
-          node scripts/release.mjs notes "${GITHUB_REF_NAME#v}" > release-notes.md
           COMMIT_TIME="$(git log -1 --format=%ct "$GITHUB_SHA")"
           {
             echo "PLUGIN_VERSION=${GITHUB_REF_NAME#v}.0"
             echo "SOURCE_DATE_EPOCH=$COMMIT_TIME"
-            echo "RELEASE_TIMESTAMP=$(date -u -d "@$COMMIT_TIME" +%Y-%m-%dT%H:%M:%SZ)"
           } >> "$GITHUB_ENV"
+          echo "timestamp=$(date -u -d "@$COMMIT_TIME" +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
       - name: Test
         run: |
@@ -53,25 +60,58 @@ jobs:
       - name: Package (both zips, reproducible)
         run: bash ./build.sh --version "$PLUGIN_VERSION"
 
+      # The tag's own release script, build.yaml and CHANGELOG.md: the manifest entries must describe these zips.
+      - name: Collect the release files
+        run: |
+          mkdir release
+          cp artifacts/*.zip artifacts/*.md5 artifacts/*.sha256 build.yaml CHANGELOG.md scripts/release.mjs release/
+          node scripts/release.mjs notes "${GITHUB_REF_NAME#v}" > release/release-notes.md
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+
       - name: Create the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ runner.temp }}/release
         run: |
           gh release create "$GITHUB_REF_NAME" \
-            artifacts/*.zip artifacts/*.sha256 \
+            "$RELEASE"/*.zip "$RELEASE"/*.sha256 \
+            --repo "$GITHUB_REPOSITORY" \
             --title "$GITHUB_REF_NAME" \
-            --notes-file release-notes.md \
+            --notes-file "$RELEASE/release-notes.md" \
             --verify-tag
 
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: main
+
       - name: Add the versions to manifest.json on main
+        env:
+          RELEASE: ${{ runner.temp }}/release
+          RELEASE_TIMESTAMP: ${{ needs.build.outputs.timestamp }}
         run: |
-          # The entries must describe the zips built from the tag, not main's later build.yaml or CHANGELOG.md.
-          cp build.yaml "$RUNNER_TEMP/tag-build.yaml"
-          cp CHANGELOG.md "$RUNNER_TEMP/tag-CHANGELOG.md"
-          cp scripts/release.mjs "$RUNNER_TEMP/release.mjs"
-          git checkout -B main origin/main
-          node "$RUNNER_TEMP/release.mjs" manifest --tag "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --timestamp "$RELEASE_TIMESTAMP" \
-            --build-yaml "$RUNNER_TEMP/tag-build.yaml" --changelog "$RUNNER_TEMP/tag-CHANGELOG.md"
+          node "$RELEASE/release.mjs" manifest --tag "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --timestamp "$RELEASE_TIMESTAMP" \
+            --artifacts "$RELEASE" --build-yaml "$RELEASE/build.yaml" --changelog "$RELEASE/CHANGELOG.md"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add manifest.json
@@ -79,9 +119,11 @@ jobs:
           git push origin main
 
       - name: Verify the published zips against the manifest
+        env:
+          RELEASE: ${{ runner.temp }}/release
         run: |
           for attempt in 1 2 3 4 5; do
-            node scripts/release.mjs verify --tag "$GITHUB_REF_NAME" && exit 0
+            node "$RELEASE/release.mjs" verify --tag "$GITHUB_REF_NAME" && exit 0
             sleep 15
           done
           exit 1
