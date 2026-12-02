@@ -107,12 +107,27 @@
     outline: none;
 }
 
-.rr-level:focus-visible {
-    box-shadow: 0 0 0 2px var(--jf-palette-primary-main, #00a4dc);
-}
-
+/* Focus and choice are outlines in the text colour (contrast >= 3:1 on any theme, kept in forced colours);
+   the chosen level also has a bold label, so it never depends on the background alone (docs/REVIEW.md A11Y-4). */
 .rr-level[aria-checked="true"] {
     background: var(--jf-palette-action-selected, rgba(127, 127, 127, 0.28));
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+}
+
+.rr-level[aria-checked="true"] .rr-label {
+    font-weight: bold;
+}
+
+.rr-level:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+    .rr-level[aria-checked="true"] {
+        outline-color: Highlight;
+    }
 }
 
 .rr-label {
