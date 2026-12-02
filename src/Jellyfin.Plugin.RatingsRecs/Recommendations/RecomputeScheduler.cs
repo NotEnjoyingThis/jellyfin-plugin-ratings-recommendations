@@ -24,6 +24,7 @@ public sealed class RecomputeScheduler : IHostedService, IDisposable
     private static readonly TimeSpan LibraryScanDebounce = TimeSpan.FromSeconds(30);
 
     private readonly ConcurrentDictionary<Guid, Timer> _userTimers = new();
+    private readonly ConcurrentDictionary<Guid, byte> _pending = new();
     private readonly RecommendationService _service;
     private readonly IRatingStore _store;
     private readonly ITaskManager _taskManager;
@@ -81,7 +82,8 @@ public sealed class RecomputeScheduler : IHostedService, IDisposable
     /// <param name="delay">The delay; a new request within the delay restarts it.</param>
     public void ScheduleUser(Guid userId, TimeSpan delay)
     {
-        var timer = _userTimers.GetOrAdd(userId, id => new Timer(_ => Run(() => _service.ComputeAsync(id, _stopping.Token)), null, Timeout.Infinite, Timeout.Infinite));
+        _pending[userId] = 0;
+        var timer = _userTimers.GetOrAdd(userId, id => new Timer(_ => Run(() => ComputeUserAsync(id)), null, Timeout.Infinite, Timeout.Infinite));
         timer.Change(delay, Timeout.InfiniteTimeSpan);
     }
 
@@ -91,7 +93,7 @@ public sealed class RecomputeScheduler : IHostedService, IDisposable
     /// <param name="userId">The user.</param>
     public void EnsureComputed(Guid userId)
     {
-        if (_service.Get(userId) is null && !_userTimers.ContainsKey(userId))
+        if (_service.Get(userId) is null && !_pending.ContainsKey(userId))
         {
             ScheduleUser(userId, TimeSpan.Zero);
         }
@@ -107,6 +109,13 @@ public sealed class RecomputeScheduler : IHostedService, IDisposable
 
         _allTimer?.Dispose();
         _stopping.Dispose();
+    }
+
+    private async Task ComputeUserAsync(Guid userId)
+    {
+        // Cleared before the run: a failure lets the next EnsureComputed try again (docs/REVIEW.md UDS-8).
+        _pending.TryRemove(userId, out _);
+        await _service.ComputeAsync(userId, _stopping.Token).ConfigureAwait(false);
     }
 
     private void ScheduleAll(TimeSpan delay)

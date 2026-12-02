@@ -68,13 +68,52 @@ public sealed class RecommendationCacheTests : IDisposable
         Assert.True(ranked.Single(i => i.ItemId == candidate.Id).RawTaste > 0);
     }
 
+    // docs/REVIEW.md UDS-8: a failed on-demand computation must not leave the user on "Computing" forever.
+    [Fact]
+    public async Task EnsureComputed_RetriesAfterAFailedComputation()
+    {
+        var user = NewUser("viewer");
+        var users = new Users([user]) { FailuresLeft = 1 };
+        var library = new ListLibrary([new Movie { Id = Guid.NewGuid(), Name = "Film", Genres = ["Drama"] }]);
+        var store = new RatingStore(_dir.Path, NullLogger<RatingStore>.Instance, TimeProvider.System);
+        var service = new RecommendationService(users, store, new LibrarySnapshotBuilder(library, new NullUserData()), new ProfileItemCache(System.IO.Path.Combine(_dir.Path, "profile-items.json"), NullLogger<ProfileItemCache>.Instance), new FixedConfig(), TimeProvider.System, NullLogger<RecommendationService>.Instance);
+        using var scheduler = new RecomputeScheduler(service, store, null!, NullLogger<RecomputeScheduler>.Instance);
+
+        scheduler.EnsureComputed(user.Id);
+        await WaitUntil(() => users.FailuresLeft == 0);
+        await Task.Delay(200);
+        scheduler.EnsureComputed(user.Id);
+        await WaitUntil(() => service.Get(user.Id) is not null);
+
+        Assert.NotNull(service.Get(user.Id));
+    }
+
+    private static async Task WaitUntil(Func<bool> condition)
+    {
+        for (var i = 0; i < 100 && !condition(); i++)
+        {
+            await Task.Delay(50);
+        }
+    }
+
     private static User NewUser(string name) => new(name, "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider", "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider");
 
     private sealed class Users(List<User> list) : IUserGateway
     {
         public List<User> List { get; } = list;
 
-        public User? GetUser(Guid id) => List.FirstOrDefault(u => u.Id == id);
+        public int FailuresLeft { get; set; }
+
+        public User? GetUser(Guid id)
+        {
+            if (FailuresLeft > 0)
+            {
+                FailuresLeft--;
+                throw new InvalidOperationException("transient");
+            }
+
+            return List.FirstOrDefault(u => u.Id == id);
+        }
 
         public IReadOnlyList<User> GetUsers() => List.ToList();
 
