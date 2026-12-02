@@ -67,6 +67,23 @@ public sealed class NativeMirrorAndSignalsTests : IDisposable
         Assert.False(guard.IsActive(_user, _item));
     }
 
+    // docs/REVIEW.md UDS-7: a plugin write on one thread must not hide another client's change on another thread.
+    [Fact]
+    public void SelfWriteGuard_IsActiveOnlyOnTheWritingThread()
+    {
+        var guard = new SelfWriteGuard();
+        using (guard.Enter(_user, _item))
+        {
+            var seenElsewhere = true;
+            var other = new System.Threading.Thread(() => seenElsewhere = guard.IsActive(_user, _item));
+            other.Start();
+            other.Join();
+
+            Assert.False(seenElsewhere);
+            Assert.True(guard.IsActive(_user, _item));
+        }
+    }
+
     [Fact]
     public void FavouriteFromOtherClient_WithoutRating_BecomesImplicitAmazing()
     {
