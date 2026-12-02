@@ -1,0 +1,88 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Jellyfin.Data.Enums;
+using Jellyfin.Database.Implementations.Entities;
+using Jellyfin.Plugin.RatingsRecs.Compat;
+using Jellyfin.Plugin.RatingsRecs.Configuration;
+using Jellyfin.Plugin.RatingsRecs.Ratings;
+using Jellyfin.Plugin.RatingsRecs.Recommendations;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.Movies;
+using MediaBrowser.Model.Entities;
+using Microsoft.Extensions.Logging.Abstractions;
+using RatingsRecs.Plugin.Tests.Support;
+using Xunit;
+
+namespace RatingsRecs.Plugin.Tests;
+
+// docs/REVIEW.md PERF-4: recommendations of deleted users must not stay in memory.
+public sealed class RecommendationCacheTests : IDisposable
+{
+    private readonly TempDirectory _dir = new();
+
+    public void Dispose() => _dir.Dispose();
+
+    [Fact]
+    public async Task ComputeAll_DropsUsersThatNoLongerExist()
+    {
+        var kept = NewUser("kept");
+        var deleted = NewUser("deleted");
+        var users = new Users([kept, deleted]);
+        var library = new ListLibrary([new Movie { Id = Guid.NewGuid(), Name = "Film", Genres = ["Drama"] }]);
+        var store = new RatingStore(_dir.Path, NullLogger<RatingStore>.Instance, TimeProvider.System);
+        var service = new RecommendationService(users, store, new LibrarySnapshotBuilder(library, new NullUserData()), new FixedConfig(), TimeProvider.System, NullLogger<RecommendationService>.Instance);
+
+        await service.ComputeAllAsync(null, CancellationToken.None);
+        Assert.NotNull(service.Get(deleted.Id));
+
+        users.List.Remove(deleted);
+        await service.ComputeAllAsync(null, CancellationToken.None);
+
+        Assert.Null(service.Get(deleted.Id));
+        Assert.NotNull(service.Get(kept.Id));
+    }
+
+    private static User NewUser(string name) => new(name, "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider", "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider");
+
+    private sealed class Users(List<User> list) : IUserGateway
+    {
+        public List<User> List { get; } = list;
+
+        public User? GetUser(Guid id) => List.FirstOrDefault(u => u.Id == id);
+
+        public IReadOnlyList<User> GetUsers() => List.ToList();
+
+        public bool IsAdministrator(User user) => false;
+    }
+
+    private sealed class ListLibrary(IReadOnlyList<BaseItem> items) : ILibraryGateway
+    {
+        public BaseItem? GetItem(Guid id) => items.FirstOrDefault(i => i.Id == id);
+
+        public IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null)
+            => isFavorite is null && isPlayed is null && isResumable is null ? items.Where(i => kinds.Contains(i.GetBaseItemKind())).ToList() : [];
+
+        public bool IsVisible(BaseItem item, User user) => true;
+
+        public IReadOnlyDictionary<Guid, IReadOnlyList<PersonInfo>> GetPeople(IReadOnlyList<BaseItem> list) => new Dictionary<Guid, IReadOnlyList<PersonInfo>>();
+
+        public IReadOnlyList<Guid> GetLibraryIds(BaseItem item) => [];
+    }
+
+    private sealed class NullUserData : IUserDataGateway
+    {
+        public UserItemData? Get(User user, BaseItem item) => null;
+
+        public void Save(User user, BaseItem item, UserItemData data, UserDataSaveReason reason)
+        {
+        }
+    }
+
+    private sealed class FixedConfig : IPluginConfigProvider
+    {
+        public PluginConfiguration Current { get; } = new();
+    }
+}

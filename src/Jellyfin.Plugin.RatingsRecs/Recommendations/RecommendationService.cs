@@ -128,6 +128,13 @@ public sealed class RecommendationService : IDisposable
 
                 progress?.Report(100.0 * (i + 1) / users.Count);
             }
+
+            // Deleted users: their cached library context would otherwise stay in memory until restart.
+            var existing = users.Select(u => u.Id).ToHashSet();
+            foreach (var id in _cache.Keys.Where(id => !existing.Contains(id)).ToList())
+            {
+                _cache.TryRemove(id, out _);
+            }
         }
         finally
         {
