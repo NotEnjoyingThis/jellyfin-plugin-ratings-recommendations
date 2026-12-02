@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using Jellyfin.Data.Enums;
@@ -17,6 +18,11 @@ public sealed class JellyfinLibraryGateway : ILibraryGateway
     private const int PeopleBatchSize = 500;
 
     private readonly ILibraryManager _libraryManager;
+#if !JF12
+
+    // shortcut: entries of deleted items stay until restart (a few KB each); evict on ItemRemoved if it ever matters.
+    private readonly ConcurrentDictionary<Guid, (DateTime Saved, IReadOnlyList<PersonInfo> People)> _people = new();
+#endif
 
     /// <summary>
     /// Initializes a new instance of the <see cref="JellyfinLibraryGateway"/> class.
@@ -67,10 +73,18 @@ public sealed class JellyfinLibraryGateway : ILibraryGateway
             }
         }
 #else
+        // Jellyfin 10.11 has no batch API (one query per item). People change only with the item's metadata, so they are
+        // cached per item and read again only when the item was saved since (docs/REVIEW.md PERF-1).
         _ = PeopleBatchSize;
         foreach (var item in items)
         {
-            result[item.Id] = _libraryManager.GetPeople(item);
+            if (!_people.TryGetValue(item.Id, out var cached) || cached.Saved != item.DateLastSaved)
+            {
+                cached = (item.DateLastSaved, _libraryManager.GetPeople(item));
+                _people[item.Id] = cached;
+            }
+
+            result[item.Id] = cached.People;
         }
 #endif
         return result;

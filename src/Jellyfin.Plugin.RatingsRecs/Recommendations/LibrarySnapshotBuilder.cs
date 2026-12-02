@@ -131,7 +131,7 @@ public sealed class LibrarySnapshotBuilder
     /// <returns>The report.</returns>
     public SeasonCreditsReport CreditsReport()
     {
-        var episodes = _library.GetItems(null, [BaseItemKind.Episode]).OfType<Episode>().ToList();
+        var episodes = _library.GetItems(null, [BaseItemKind.Episode]).OfType<Episode>().Where(e => !e.IsVirtualItem).ToList();
         var people = _library.GetPeople(episodes);
         var seasons = _library.GetItems(null, [BaseItemKind.Season]).Select(s => s.Id).ToList();
         var bySeason = episodes.GroupBy(e => e.SeasonId).ToDictionary(g => g.Key, g => g.Select(e => Credits(e, people)).ToList());
