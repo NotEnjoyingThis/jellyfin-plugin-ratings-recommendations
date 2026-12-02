@@ -1,7 +1,11 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Plugin.RatingsRecs.Configuration;
 using Jellyfin.Plugin.RatingsRecs.Ratings;
 using MediaBrowser.Model.Tasks;
 using Microsoft.Extensions.Hosting;
@@ -23,6 +27,24 @@ public sealed class RecomputeScheduler : IHostedService, IDisposable
     private static readonly TimeSpan StartupDelay = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan LibraryScanDebounce = TimeSpan.FromSeconds(30);
 
+    // Settings that only change how results are shown or delivered: saving them never needs a recomputation. Every other
+    // setting, including ones added later, recomputes everybody (docs/REVIEW.md PERF-3).
+    private static readonly HashSet<string> PresentationOnly = new(StringComparer.Ordinal)
+    {
+        nameof(PluginConfiguration.NameHate),
+        nameof(PluginConfiguration.NameWatchable),
+        nameof(PluginConfiguration.NameGood),
+        nameof(PluginConfiguration.NameAmazing),
+        nameof(PluginConfiguration.AmazingSetsFavorite),
+        nameof(PluginConfiguration.HomeRowsMode),
+        nameof(PluginConfiguration.HomeRowSize),
+        nameof(PluginConfiguration.ShowSimilarRow),
+        nameof(PluginConfiguration.SimilarRowSize),
+        nameof(PluginConfiguration.ShowMenuEntry),
+        nameof(PluginConfiguration.OverrideSuggestions),
+        nameof(PluginConfiguration.SimilarProviderLibraryIds),
+    };
+
     private readonly ConcurrentDictionary<Guid, Timer> _userTimers = new();
     private readonly ConcurrentDictionary<Guid, byte> _pending = new();
     private readonly ConcurrentDictionary<Task, byte> _running = new();
@@ -32,6 +54,7 @@ public sealed class RecomputeScheduler : IHostedService, IDisposable
     private readonly ILogger<RecomputeScheduler> _logger;
     private readonly CancellationTokenSource _stopping = new();
     private Timer? _allTimer;
+    private string? _computedWith;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RecomputeScheduler"/> class.
@@ -56,6 +79,7 @@ public sealed class RecomputeScheduler : IHostedService, IDisposable
         if (Plugin.Instance is { } plugin)
         {
             // Settings saved by the administrator (weights, series mode...): recompute everybody shortly after.
+            _computedWith = Fingerprint(plugin.Configuration);
             plugin.ConfigurationChanged += OnConfigurationChanged;
         }
 
@@ -115,6 +139,26 @@ public sealed class RecomputeScheduler : IHostedService, IDisposable
         _stopping.Dispose();
     }
 
+    /// <summary>
+    /// Gets whether going from one configuration to another changes the recommendations.
+    /// </summary>
+    /// <param name="before">The configuration before saving.</param>
+    /// <param name="after">The configuration after saving.</param>
+    /// <returns><c>true</c> when a setting other than a presentation one changed.</returns>
+    internal static bool AffectsRecommendations(PluginConfiguration before, PluginConfiguration after)
+        => !string.Equals(Fingerprint(before), Fingerprint(after), StringComparison.Ordinal);
+
+    private static string Fingerprint(PluginConfiguration configuration)
+    {
+        var node = JsonSerializer.SerializeToNode(configuration)!.AsObject();
+        foreach (var name in PresentationOnly)
+        {
+            node.Remove(name);
+        }
+
+        return node.ToJsonString();
+    }
+
     private async Task ComputeUserAsync(Guid userId)
     {
         // Cleared before the run: a failure lets the next EnsureComputed try again (docs/REVIEW.md UDS-8).
@@ -130,7 +174,19 @@ public sealed class RecomputeScheduler : IHostedService, IDisposable
 
     private void OnRatingsChanged(object? sender, RatingsChangedEventArgs e) => ScheduleUser(e.UserId, RatingDebounce);
 
-    private void OnConfigurationChanged(object? sender, MediaBrowser.Model.Plugins.BasePluginConfiguration e) => ScheduleAll(TimeSpan.FromSeconds(10));
+    private void OnConfigurationChanged(object? sender, MediaBrowser.Model.Plugins.BasePluginConfiguration e)
+    {
+        if (e is not PluginConfiguration configuration)
+        {
+            return;
+        }
+
+        var fingerprint = Fingerprint(configuration);
+        if (!string.Equals(Interlocked.Exchange(ref _computedWith, fingerprint), fingerprint, StringComparison.Ordinal))
+        {
+            ScheduleAll(TimeSpan.FromSeconds(10));
+        }
+    }
 
     private void OnTaskCompleted(object? sender, TaskCompletionEventArgs e)
     {
