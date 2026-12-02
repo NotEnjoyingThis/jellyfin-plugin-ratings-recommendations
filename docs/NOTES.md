@@ -82,6 +82,35 @@ Stato di ogni problema in `docs/REVIEW.md` (fuori dal repository). Note che il c
   viene mostrato.
 - **Provider 12:** vedi deviazione 34 (mai tolto, ordine completo, stato calcolato alla richiesta, prima libreria dell'elemento).
 
+## Correzioni della revisione, problemi bassi (12/2026)
+
+Stato di ogni problema in `docs/REVIEW.md` (fuori dal repository). Note che il codice non dice da solo:
+- **Schemi dei file:** un file di uno schema più nuovo non viene mai spostato né riscritto (le scritture rispondono 409). Le
+  versioni future dello schema devono quindi aggiungere campi, mai cambiarne il significato. Gli utenti in sola lettura non
+  sono elencati nella pagina Stato. Cancellando un utente si cancellano i suoi file; i `.corrupt-*` degli utenti esistenti
+  restano (si accumulano solo se un file si rovina più volte).
+- **`Enabled = false`:** il plugin è inerte (API 503, sezioni HSS vuote, listener e ricalcoli fermi); i dati restano.
+- **Listener (UDS-4):** anche `UpdateUserRating` e `UpdateUserData` portano il preferito, quindi un cuore messo con
+  `POST /UserItems/{id}/UserData` diventa +3 implicito. Effetto collaterale: l'evento non dice quale campo è cambiato, quindi
+  qualunque salvataggio di questo tipo su un media già preferito e non votato crea il +3 implicito (anche se il cuore c'era da
+  prima). `SelfWriteGuard` vale solo per il thread che scrive.
+- **Mirror (UDS-2):** se `SaveUserData` fallisce, `Rating` e `IsFavorite` in cache tornano come prima e l'errore risale; nessun
+  nuovo tentativo automatico (`shortcut:` nel codice), il voto resta nell'archivio e il mirror si riallinea al voto successivo.
+- **Override 10.11 (OVR-1):** `mediaType` diverso da `Video` lascia la risposta di Jellyfin; `Video` vale come film;
+  `Series` + `Video` non viene toccato. L'aggancio controlla tipo di ritorno e parametri e si spegne su una risposta inattesa.
+- **Motore:** gli speciali (stagione 0) non sono mai stagione migliore o di partenza se la serie ha altre stagioni (ENG-5); i
+  film già iniziati sono trattati come visti, come le serie con un episodio visto: stanno in "Continua a guardare" (ENG-6); il
+  cold start conta solo i voti che il motore usa (ENG-3); "perché ti è piaciuto X" ignora i segnali di sola visione (ENG-4).
+- **Media aggiunti senza il task di scansione (PERF-9, accettato):** il monitoraggio in tempo reale e `POST /Library/Refresh`
+  non avviano il task `RefreshLibrary`; i nuovi media entrano nei consigli al ricalcolo successivo (fine visione, task
+  periodico o "Ricalcola" nelle impostazioni).
+- **Client web:** solo GUID (32 cifre esadecimali) arrivano negli URL; ignorati i cambi del DOM solo in header, barra di
+  riproduzione, toast e testi per lettori di schermo; i voti in cache scadono dopo 5 minuti, quello del media aperto a ogni
+  visita. Test automatici in `tests/web/ratings.test.cjs` (node:test, DOM minimo scritto a mano, nessuna dipendenza):
+  `node --test` vuole il percorso del file, non la cartella (vedi sotto, rilascio 1.0.0).
+- **Rilascio (PIPE-5):** una build che non è la più bassa deve avere `targetAbi` `<major>.0.0.0`, altrimenti i server di quella
+  major sotto quella versione riceverebbero l'altra build come aggiornamento.
+
 ## Provider "Simili" di Jellyfin 12 (M5)
 - `SimilarItemsManager` (12.4, `Emby.Server.Implementations/Library/SimilarItems/`): i provider **locali** (`ILocalSimilarItemsProvider`)
   sono sempre usati, filtrati solo da `Supports(item.GetType())`; i remoti solo se elencati in `TypeOptions.SimilarItemProviders`.

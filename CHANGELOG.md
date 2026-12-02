@@ -13,6 +13,10 @@ The section of each version is used for the GitHub Release notes and the `change
   parental control.
 - "Recommended for you" and "Watched, to rate" in Home Screen Sections only show your own rows (or any user's to an
   administrator), also with Home Screen Sections versions older than 3.0.3.0.
+- CSV export writes titles starting with `=`, `+`, `-` or `@` as text, so spreadsheets do not run them as formulas.
+- Web client: markup inside an item overview can no longer reach request URLs or pose as the plugin's widgets.
+- Replaced 10.11 suggestions are sent with `Cache-Control: private, no-store`; user names are no longer logged at every
+  recomputation.
 
 ### Fixed
 - An unexpected error while registering with File Transformation, Home Screen Sections or Plugin Pages no longer stops
@@ -31,6 +35,26 @@ The section of each version is used for the GitHub Release notes and the `change
 - Jellyfin 12 "More like this": the provider is never removed from libraries (it returns nothing where it is not
   selected), every available provider is written in the order so the library editor no longer moves another one above
   it, and the settings page shows where another provider actually runs first.
+- CSV import reports unclosed quotes, reads semicolon-separated files and accepts only ISO dates.
+- Switching the plugin off makes it inert (API, Home Screen Sections rows, listeners, recomputations).
+- The rating store does no disk work while Jellyfin starts, loads each file once and skips invalid entries; files from a
+  newer plugin version are never moved aside (changes to them answer 409); deleting a user deletes their files.
+- An empty File Transformation payload leaves `index.html` unchanged; companion plugin calls try every loaded copy.
+- Hearts set through `POST /UserItems/{id}/UserData` count as Favourites; a change from another app at the same moment
+  as one of ours is no longer ignored; a failed copy onto Jellyfin's own fields leaves its cache unchanged.
+- A failed on-demand computation is retried at the next request.
+- Recommendations: "because you liked X" never names a title that was only watched; specials are not the best or start
+  season; the cold start counts only the ratings the engine uses; movies already started are not recommended.
+- Jellyfin 10.11 override: honours `mediaType`, changes `/Movies/Recommendations` only when every category is reordered,
+  returns all fields, and switches itself off on an unexpected signature or answer.
+- Jellyfin 12 provider: fills any limit, so negatively rated titles never come back above 200 items.
+- Negative engine weights count as 0; a failed settings save shows an error.
+- The recomputation task stops between phases, reports progress, fails when every user fails, and shutdown waits for it.
+- Web client: leaving a page closes the rating popup; ratings changed on another device show up on the next visit;
+  changes only in the header or the now-playing bar (TV clock) no longer trigger a scan; "For you" restores its host page.
+- Accessibility: the rating button is a disclosure button with the remove gesture described, Esc always closes the
+  popup, the chosen level and the focus ring are outlines (also in forced-colors mode), "For you" keeps the focus across
+  tabs and marks the current one, icons are hidden from screen readers, announcements are reliable.
 
 ### Changed
 - Recommendations are recomputed only when a movie or an episode becomes watched, and never twice at the same time.
@@ -38,6 +62,10 @@ The section of each version is used for the GitHub Release notes and the `change
   where needed; "Watched, to rate" no longer loads the items it skips.
 - Release workflow: build and publish run as separate jobs with the least permissions, actions are pinned, and the
   manifest entry uses the `build.yaml` and `CHANGELOG.md` of the tag.
+- Release workflow: the manifest push retries after a rebase, a build that is not the lowest must target `<major>.0.0.0`;
+  CI pins the SDK, Node and runner image, skips release tags and runs the web client tests.
+- Documentation: exact data path, per-user export, removing the plugin and its data, administrator access, the current
+  API, and the Jellyfin 12 library editor checkbox (no effect).
 
 ## [1.0.0] - 2026-11-11
 
