@@ -262,7 +262,8 @@ public sealed class RecommendationPresenter
 
         var exclude = excludeIds is null ? [] : excludeIds.ToHashSet();
         var liveNegatives = _store.GetAll(user.Id).Where(r => r.Value < 0).ToDictionary(r => r.ItemId, r => (double)r.Value);
-        var take = Math.Clamp(limit, 1, MaxLimit);
+        // No upper cap: what we leave out Jellyfin fills with providers that ignore ratings (docs/REVIEW.md PROV-7).
+        var take = Math.Max(limit, 1);
         var items = new List<BaseItem>();
         foreach (var id in global::RatingsRecs.Engine.SimilarRanker.OrderForProvider(cached.Context, source.Id, liveNegatives))
         {
