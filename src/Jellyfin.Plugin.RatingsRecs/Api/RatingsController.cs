@@ -25,7 +25,8 @@ namespace Jellyfin.Plugin.RatingsRecs.Api;
 [Produces(MediaTypeNames.Application.Json)]
 public class RatingsController : ControllerBase
 {
-    private const int MaxBulkIds = 500;
+    // Kestrel refuses request lines over 8 KB with 414 before the plugin sees them: 200 dashed ids fit (docs/REVIEW-2.md A-1).
+    internal const int MaxBulkIds = 200;
     private const long MaxCsvBytes = 10 * 1024 * 1024;
 
     private readonly RatingsService _ratings;
@@ -65,7 +66,7 @@ public class RatingsController : ControllerBase
     /// <summary>
     /// Gets the ratings of several items (for cards). Only rated items are returned.
     /// </summary>
-    /// <param name="itemIds">Comma-separated item ids (max 500).</param>
+    /// <param name="itemIds">Comma-separated item ids (max 200).</param>
     /// <param name="userId">Optional target user (administrators only).</param>
     /// <returns>The ratings.</returns>
     [HttpGet("Ratings")]
