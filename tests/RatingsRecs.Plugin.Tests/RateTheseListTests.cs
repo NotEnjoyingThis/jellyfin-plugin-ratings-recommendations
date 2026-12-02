@@ -113,4 +113,24 @@ public class RateTheseListTests
     {
         Assert.Empty(RateTheseList.Build([], Items, SeriesRatingMode.Both, new HashSet<Guid>()));
     }
+
+    // docs/REVIEW.md PERF-5: the kind filter runs before any item is loaded.
+    [Fact]
+    public void Candidates_AreFilteredByKindBeforeLoading()
+    {
+        var movies = Enumerable.Range(0, 100).Select(_ => Guid.NewGuid()).ToList();
+        var series = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var season = Guid.NewGuid();
+        var kinds = movies.ToDictionary(id => id, _ => "Movie");
+        foreach (var id in series)
+        {
+            kinds[id] = "Series";
+        }
+
+        var ids = movies.Concat(series).Append(season).ToList();
+
+        Assert.Equal(series, RecommendationPresenter.RateTheseCandidates(ids, kinds, SeriesRatingMode.Series, "Series"));
+        Assert.Equal(series.Append(season), RecommendationPresenter.RateTheseCandidates(ids, kinds, SeriesRatingMode.Both, "Series"));
+        Assert.Equal(movies, RecommendationPresenter.RateTheseCandidates(ids, kinds, SeriesRatingMode.Both, "Movie"));
+    }
 }

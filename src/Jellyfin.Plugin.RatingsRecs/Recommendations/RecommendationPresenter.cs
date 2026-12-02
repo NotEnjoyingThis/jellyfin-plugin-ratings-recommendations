@@ -75,9 +75,9 @@ public sealed class RecommendationPresenter
             .Where(s => type is null || string.Equals(cached.Kinds.GetValueOrDefault(s.ItemId), type, StringComparison.OrdinalIgnoreCase))
             .ToList();
 
+        // Skipped items are not loaded: a page may shift by the few items hidden or watched since the computation.
         var page = new List<(BaseItem Item, ExplanationDto Explanation)>();
-        var skipped = 0;
-        foreach (var scored in eligible)
+        foreach (var scored in eligible.Skip(startIndex))
         {
             if (page.Count >= Math.Clamp(limit, 1, MaxLimit))
             {
@@ -85,18 +85,10 @@ public sealed class RecommendationPresenter
             }
 
             var item = Visible(user, scored.ItemId);
-            if (item is null)
+            if (item is not null)
             {
-                continue;
+                page.Add((item, ExplanationDto.From(item.Id, scored.Explanation)));
             }
-
-            if (skipped < startIndex)
-            {
-                skipped++;
-                continue;
-            }
-
-            page.Add((item, ExplanationDto.From(item.Id, scored.Explanation)));
         }
 
         return new RecommendationsResponse
@@ -137,7 +129,7 @@ public sealed class RecommendationPresenter
         var rated = ratings.Select(r => r.ItemId).ToHashSet();
         var remaining = cached.RateThese.Where(id => !rated.Contains(id)).ToList();
         var items = new List<BaseItem>();
-        foreach (var id in remaining)
+        foreach (var id in RateTheseCandidates(remaining, cached.Kinds, mode, type))
         {
             if (items.Count >= Math.Clamp(limit, 1, MaxLimit))
             {
@@ -145,17 +137,10 @@ public sealed class RecommendationPresenter
             }
 
             var item = _library.GetItem(id);
-            var isTv = item is MediaBrowser.Controller.Entities.TV.Series or MediaBrowser.Controller.Entities.TV.Season;
-            if (item is null || !item.IsVisibleStandalone(user)
-                || (item is MediaBrowser.Controller.Entities.TV.Series && !SeriesModes.SeriesRateable(mode))
-                || (item is MediaBrowser.Controller.Entities.TV.Season && !SeriesModes.SeasonsRateable(mode))
-                || (string.Equals(type, "Movie", StringComparison.OrdinalIgnoreCase) && isTv)
-                || (string.Equals(type, "Series", StringComparison.OrdinalIgnoreCase) && !isTv))
+            if (item is not null && item.IsVisibleStandalone(user))
             {
-                continue;
+                items.Add(item);
             }
-
-            items.Add(item);
         }
 
         return new RecommendationsResponse
@@ -166,6 +151,35 @@ public sealed class RecommendationPresenter
             IsColdStart = explicitCount < _config.Current.ColdStartThreshold,
             ExplicitRatingCount = explicitCount,
         };
+    }
+
+    /// <summary>
+    /// Filters "Rate these" ids by kind and series mode with the kinds known from the computation, before any item is
+    /// loaded: the work of a request grows with the limit, not with the length of the list (docs/REVIEW.md PERF-5).
+    /// </summary>
+    /// <param name="ids">The ids, in order.</param>
+    /// <param name="kinds">"Movie" or "Series" per id; seasons are not listed.</param>
+    /// <param name="mode">The current series mode.</param>
+    /// <param name="type">"Movie", "Series" (series and seasons) or <c>null</c>.</param>
+    /// <returns>The ids that may be shown, lazily.</returns>
+    public static IEnumerable<Guid> RateTheseCandidates(IEnumerable<Guid> ids, IReadOnlyDictionary<Guid, string> kinds, global::RatingsRecs.Engine.SeriesRatingMode mode, string? type)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        ArgumentNullException.ThrowIfNull(kinds);
+        foreach (var id in ids)
+        {
+            var kind = kinds.GetValueOrDefault(id) ?? "Season";
+            var isTv = kind != "Movie";
+            if ((kind == "Series" && !SeriesModes.SeriesRateable(mode))
+                || (kind == "Season" && !SeriesModes.SeasonsRateable(mode))
+                || (string.Equals(type, "Movie", StringComparison.OrdinalIgnoreCase) && isTv)
+                || (string.Equals(type, "Series", StringComparison.OrdinalIgnoreCase) && !isTv))
+            {
+                continue;
+            }
+
+            yield return id;
+        }
     }
 
     /// <summary>
