@@ -1,12 +1,10 @@
 # Jellyfin Ratings & Recommendations — Documento di design del plugin
 
-Nov 10, 2026 · @Davide
-
 ## 1. Panoramica
 
 **Ratings & Recommendations** è un plugin per Jellyfin 10.11.11 e Jellyfin 12.x che sostituisce il cuore dei Preferiti con una valutazione a 4 livelli e usa quei voti per ordinare i consigli di visione di ogni utente.
 
-**Il problema.** Jellyfin è pensato per chi carica solo media che conosce e che gli piacciono. Una libreria nata dal ripping dei DVD e Blu-ray di genitori, parenti e amici arriva a quasi 2000 film e serie, di cui circa il 90% sconosciuti. Oggi l'unico segnale esplicito è il cuore: dice "mi piace", ma non esiste un modo per dire "non mi è piaciuto", quindi un film detestato pesa sui consigli quanto uno mai visto.
+**Il problema.** Jellyfin è pensato per chi carica solo media che conosce e che gli piacciono. Una libreria "ereditata" (per esempio dischi di famiglia e amici) può arrivare a migliaia di film e serie, in gran parte sconosciuti. Oggi l'unico segnale esplicito è il cuore: dice "mi piace", ma non esiste un modo per dire "non mi è piaciuto", quindi un film detestato pesa sui consigli quanto uno mai visto.
 
 **La soluzione in una frase.** Ogni media visto riceve un voto da -3 a +3; il plugin costruisce un profilo di gusto per utente (generi, registi, attori, decenni…) e propone per primi i media non visti più vicini a ciò che è piaciuto e più lontani da ciò che è stato bocciato.
 
@@ -49,7 +47,7 @@ Il plugin ha successo se, dopo circa 30 voti, almeno metà dei primi 10 consigli
 
 L'utente tipo è il proprietario di un server domestico con una libreria grande ed "ereditata", più qualche familiare con un proprio account.
 
-**Persona.** Studente, gestisce Jellyfin a casa, ha \~2000 media rippati da dischi di famiglia e amici, ne conosce il 10%. Guarda soprattutto dal browser e dal PC; altri in casa usano la TV.
+**Persona.** Gestisce Jellyfin a casa, ha \~2000 media ereditati e ne conosce una piccola parte. Guarda soprattutto dal browser e dal PC; altri in casa usano la TV.
 
 **User stories**
 
