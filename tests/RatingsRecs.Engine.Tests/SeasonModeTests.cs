@@ -218,6 +218,28 @@ public class SeasonModeTests
         Assert.True(best >= mean);
     }
 
+    // docs/REVIEW.md ENG-5: specials (season 0) never become the best or the start season.
+    [Fact]
+    public void Specials_AreNotTheBestOrStartSeason()
+    {
+        var target = Series("Target", ["Western"], ["Nobody"]);
+        var liked = Series("Liked show", ["Crime"], ["X"]);
+        var library = new List<MediaItem>
+        {
+            target, liked,
+            Season(target, 0, ["Star Director"], ["Star Writer"], 9),
+            Season(target, 1, ["Dull"], ["Dull"], 6),
+            Season(target, 2, ["Dull 2"], ["Dull 2"], 6),
+            Season(liked, 1, ["Star Director"], ["Star Writer"], 8),
+        };
+
+        var result = RecommendationEngine.Recommend(new RecommendationRequest { Library = library, Ratings = [Rate("Liked show S1", 3)], UserKey = "u", NowUtc = Now, Mode = SeriesRatingMode.Season });
+
+        var explanation = result.Items.Single(i => i.ItemId == Id("Target")).Explanation;
+        Assert.NotEqual(0, explanation.BestSeasonNumber);
+        Assert.Equal(1, explanation.StartSeasonNumber);
+    }
+
     [Fact]
     public void Anthology_StartsFromTheBestSeason()
     {

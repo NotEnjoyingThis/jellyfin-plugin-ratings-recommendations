@@ -132,6 +132,13 @@ public static class RecommendationEngine
                 continue;
             }
 
+            // Specials (season 0) never pick the best or start season, unless they are all there is (docs/REVIEW.md ENG-5).
+            var regular = unitScores.Where(u => u.Unit.IndexNumber != 0).ToList();
+            if (regular.Count > 0)
+            {
+                unitScores = regular;
+            }
+
             // Series score from its seasons: 0.6 × best + 0.4 × mean (section 5.7).
             var best = unitScores.OrderByDescending(u => u.Score.Score).ThenBy(u => u.Unit.IndexNumber ?? int.MaxValue).ThenBy(u => u.Unit.Id).First();
             double Mix(Func<ScoredItem, double> pick) => (settings.SeriesBestSeasonWeight * pick(best.Score)) + (settings.SeriesAverageSeasonWeight * unitScores.Average(u => pick(u.Score)));
