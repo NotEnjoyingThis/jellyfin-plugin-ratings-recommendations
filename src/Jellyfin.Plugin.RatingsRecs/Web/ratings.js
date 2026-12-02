@@ -1530,6 +1530,17 @@
 
     function renderForYou(root) {
         if (!isForYouRoute()) {
+            // Left "For you": give the page jellyfin-web reuses back as it was (docs/REVIEW.md WEB-3).
+            var stale = document.querySelector('.rr-foryou-host');
+            if (stale) {
+                stale.classList.remove('rr-foryou-host');
+                stale.removeAttribute('data-rr-foryou');
+                var block = stale.querySelector('.rr-foryou');
+                if (block) {
+                    block.parentNode.removeChild(block);
+                }
+            }
+
             return;
         }
 
@@ -1681,6 +1692,15 @@
         }, 80);
     }
 
+    // A popup left open would float over the next page (docs/REVIEW.md WEB-3).
+    function onNavigate() {
+        if (state.openWidget) {
+            close(state.openWidget, false);
+        }
+
+        schedule();
+    }
+
     function ensureStylesheet() {
         if (document.querySelector('link[href*="RatingsRecs/Web/ratings.css"]')) {
             return;
@@ -1706,10 +1726,10 @@
                 state.homeStale = true;
                 state.waitUntil = {};
                 state.retries = {};
-                schedule();
+                onNavigate();
             }, true);
-            window.addEventListener('hashchange', schedule);
-            window.addEventListener('popstate', schedule);
+            window.addEventListener('hashchange', onNavigate);
+            window.addEventListener('popstate', onNavigate);
             schedule();
             log('loaded, version ' + (BOOT.version || '?'));
         } catch (err) {
