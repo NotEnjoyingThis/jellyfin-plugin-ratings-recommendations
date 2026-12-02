@@ -52,6 +52,7 @@ public static class SignalBuilder
                     IsExplicit = true,
                     IsHate = entry.Value == RatingLevels.Hate,
                     IsLoved = entry.Value > 0,
+                    IsSeason = IsSeason(entry),
                 };
             }
             else if (config.FavoriteFromOtherClientsCounts)
@@ -61,6 +62,7 @@ public static class SignalBuilder
                     ItemId = entry.ItemId,
                     Value = config.ImplicitFavoriteValue,
                     TimestampUtc = entry.UpdatedUtc,
+                    IsSeason = IsSeason(entry),
                 };
             }
         }
@@ -85,4 +87,6 @@ public static class SignalBuilder
 
         return signals.Values.Where(s => Math.Abs(s.Value) > 1e-12 || s.IsExplicit).OrderBy(s => s.ItemId).ToList();
     }
+
+    private static bool IsSeason(RatingEntry entry) => string.Equals(entry.ItemType, "Season", StringComparison.Ordinal);
 }

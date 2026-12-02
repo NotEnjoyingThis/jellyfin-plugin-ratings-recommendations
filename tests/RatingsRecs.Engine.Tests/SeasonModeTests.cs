@@ -218,6 +218,26 @@ public class SeasonModeTests
         Assert.True(best >= mean);
     }
 
+    // docs/REVIEW.md ENG-3: in whole-series mode season ratings left from another mode do not count, even when the
+    // library (as in production) holds no seasons; the engine context agrees with the result.
+    [Fact]
+    public void WholeSeriesMode_DoesNotCountSeasonRatingsMissingFromTheLibrary()
+    {
+        var library = new List<MediaItem> { Movie("A", ["Drama"]), Movie("B", ["Drama"]), Movie("C", ["War"]), Movie("D", ["War"]) };
+        var ratings = new List<UserRating>
+        {
+            Rate("A", 3), Rate("B", 1), Rate("C", -1),
+            Rate("Old S1", 3) with { IsSeason = true }, Rate("Old S2", 1) with { IsSeason = true },
+        };
+        var request = new RecommendationRequest { Library = library, Ratings = ratings, UserKey = "u", NowUtc = Now, Mode = SeriesRatingMode.Series };
+
+        var result = RecommendationEngine.Recommend(request);
+
+        Assert.Equal(3, result.ExplicitRatingCount);
+        Assert.True(result.IsColdStart);
+        Assert.True(EngineContext.Create(request).IsColdStart);
+    }
+
     // docs/REVIEW.md ENG-5: specials (season 0) never become the best or the start season.
     [Fact]
     public void Specials_AreNotTheBestOrStartSeason()

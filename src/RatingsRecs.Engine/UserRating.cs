@@ -26,6 +26,10 @@ public sealed record UserRating
     /// <summary>Gets a value indicating whether this is an explicit positive (Good/Amazing) rating.</summary>
     public bool IsLoved { get; init; }
 
+    /// <summary>Gets a value indicating whether the rated item is a season, as stored with the rating: the library may not
+    /// hold it (whole-series mode leaves seasons out), so this is the only reliable source (docs/REVIEW.md ENG-3).</summary>
+    public bool IsSeason { get; init; }
+
     /// <summary>Gets a value indicating whether this is an implicit "watched" or "abandoned" signal, not a rating.</summary>
     public bool IsWatchSignal { get; init; }
 }

@@ -149,8 +149,9 @@ public sealed class RecommendationPresenter
             Items = ToDtos(user, items),
             TotalRecordCount = remaining.Count,
             ComputedUtc = cached.ComputedUtc,
-            IsColdStart = explicitCount < _config.Current.ColdStartThreshold,
-            ExplicitRatingCount = explicitCount,
+            // The engine's own count (series-mode aware), like the other endpoints (docs/REVIEW.md ENG-3).
+            IsColdStart = cached.IsColdStart,
+            ExplicitRatingCount = cached.ExplicitRatingCount,
         };
     }
 

@@ -49,7 +49,9 @@ public sealed class EngineContext
     public static EngineContext Create(RecommendationRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var seasonIds = request.Library.Concat(request.ProfileOnly).Where(i => string.Equals(i.Kind, "Season", StringComparison.Ordinal)).Select(i => i.Id).ToHashSet();
+        var seasonIds = request.Library.Concat(request.ProfileOnly).Where(i => string.Equals(i.Kind, "Season", StringComparison.Ordinal)).Select(i => i.Id)
+            .Concat(request.Ratings.Where(r => r.IsSeason).Select(r => r.ItemId))
+            .ToHashSet();
         var library = request.Library.Where(i => !seasonIds.Contains(i.Id)).ToList();
         var index = new FeatureIndex(library, request.Settings, request.ProfileOnly.Where(i => !seasonIds.Contains(i.Id)).ToList());
         var ratings = RecommendationEngine.Normalize(request.Ratings).Where(r => !seasonIds.Contains(r.ItemId)).ToList();
