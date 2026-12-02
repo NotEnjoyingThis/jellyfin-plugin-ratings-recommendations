@@ -121,6 +121,12 @@ foreach ($name in $targets) {
     Invoke-Jf -Srv $srv -Method Put -Path ('/RatingsRecs/Ratings/' + $series) -Token $admin.Token -Body @{ value = 3 } | Out-Null
     $bulk = @(Invoke-Jf -Srv $srv -Method Get -Path ('/RatingsRecs/Ratings?itemIds=' + $movie + ',' + $series + ',' + $movie2) -Token $admin.Token | ForEach-Object { $_ })
     Check 'bulk GET returns only rated items' ($bulk.Count -eq 2)
+    # docs/REVIEW-2.md A-1: the documented maximum fits the server's request line; one more is a clear 400, not a 414.
+    $manyIds = (1..200 | ForEach-Object { [guid]::NewGuid().ToString() }) -join ','
+    $status = Get-Status { Invoke-Jf -Srv $srv -Method Get -Path ('/RatingsRecs/Ratings?itemIds=' + $manyIds) -Token $admin.Token }
+    Check 'bulk GET with 200 ids -> 200' ($status -eq 200) "got $status"
+    $status = Get-Status { Invoke-Jf -Srv $srv -Method Get -Path ('/RatingsRecs/Ratings?itemIds=' + $manyIds + ',' + [guid]::NewGuid().ToString()) -Token $admin.Token }
+    Check 'bulk GET with 201 ids -> 400' ($status -eq 400) "got $status"
 
     # Isolation and admin access.
     $own = Invoke-Jf -Srv $srv -Method Get -Path ('/RatingsRecs/Ratings/' + $movie) -Token $family.Token
