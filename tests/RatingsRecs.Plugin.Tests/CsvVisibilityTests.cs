@@ -78,7 +78,7 @@ public sealed class CsvVisibilityTests : IDisposable
     {
         public BaseItem? GetItem(Guid id) => items.FirstOrDefault(i => i.Id == id);
 
-        public IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null)
+        public IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null, bool withUserData = true)
             => items.Where(i => user is null || visible.Contains(i.Id)).ToList();
 
         public bool IsVisible(BaseItem item, User user) => visible.Contains(item.Id);

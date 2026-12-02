@@ -43,7 +43,7 @@ public sealed class LibrarySnapshotBuilder
     {
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(settings);
-        var items = _library.GetItems(user, Rateable);
+        var items = _library.GetItems(user, Rateable, withUserData: false);
         var people = _library.GetPeople(items);
         var collections = CollectionsByItem(user);
 
@@ -52,7 +52,7 @@ public sealed class LibrarySnapshotBuilder
         // Series and seasons are "watched" when all their (real, not missing) episodes are: computed here because the
         // IsPlayed query filter ignores folders on Jellyfin 10.11 (see docs/NOTES.md).
         var playedEpisodes = _library.GetItems(user, [BaseItemKind.Episode], isPlayed: true).OfType<Episode>().Where(e => !e.IsVirtualItem).ToList();
-        var allEpisodes = _library.GetItems(user, [BaseItemKind.Episode]).OfType<Episode>().Where(e => !e.IsVirtualItem).ToList();
+        var allEpisodes = _library.GetItems(user, [BaseItemKind.Episode], withUserData: false).OfType<Episode>().Where(e => !e.IsVirtualItem).ToList();
         var episodesPerSeries = allEpisodes
             .GroupBy(e => e.SeriesId)
             .ToDictionary(g => g.Key, g => g.Count());
@@ -131,9 +131,9 @@ public sealed class LibrarySnapshotBuilder
     /// <returns>The report.</returns>
     public SeasonCreditsReport CreditsReport()
     {
-        var episodes = _library.GetItems(null, [BaseItemKind.Episode]).OfType<Episode>().Where(e => !e.IsVirtualItem).ToList();
+        var episodes = _library.GetItems(null, [BaseItemKind.Episode], withUserData: false).OfType<Episode>().Where(e => !e.IsVirtualItem).ToList();
         var people = _library.GetPeople(episodes);
-        var seasons = _library.GetItems(null, [BaseItemKind.Season]).Select(s => s.Id).ToList();
+        var seasons = _library.GetItems(null, [BaseItemKind.Season], withUserData: false).Select(s => s.Id).ToList();
         var bySeason = episodes.GroupBy(e => e.SeasonId).ToDictionary(g => g.Key, g => g.Select(e => Credits(e, people)).ToList());
         var without = seasons.Count(id => !SeasonFeatureBuilder.HasEpisodeCredits(bySeason.GetValueOrDefault(id) ?? []));
         return new SeasonCreditsReport(seasons.Count, without);
@@ -166,7 +166,7 @@ public sealed class LibrarySnapshotBuilder
             .Select(p => p.Key)
             .ToHashSet();
 
-        foreach (var season in _library.GetItems(user, [BaseItemKind.Season]).OfType<Season>())
+        foreach (var season in _library.GetItems(user, [BaseItemKind.Season], withUserData: false).OfType<Season>())
         {
             if (!seriesById.TryGetValue(season.SeriesId, out var series))
             {
@@ -198,7 +198,7 @@ public sealed class LibrarySnapshotBuilder
     private Dictionary<Guid, List<string>> CollectionsByItem(User user)
     {
         var result = new Dictionary<Guid, List<string>>();
-        foreach (var boxSet in _library.GetItems(user, [BaseItemKind.BoxSet]).OfType<Folder>())
+        foreach (var boxSet in _library.GetItems(user, [BaseItemKind.BoxSet], withUserData: false).OfType<Folder>())
         {
             foreach (var child in boxSet.GetLinkedChildren())
             {

@@ -75,7 +75,7 @@ public sealed class MirrorOrderTests : IDisposable
     {
         public BaseItem? GetItem(Guid id) => id == item.Id ? item : null;
 
-        public IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null) => [item];
+        public IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null, bool withUserData = true) => [item];
 
         public bool IsVisible(BaseItem candidate, User user) => true;
 

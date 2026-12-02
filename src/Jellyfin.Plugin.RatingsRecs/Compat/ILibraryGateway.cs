@@ -34,8 +34,10 @@ public interface ILibraryGateway
     /// <param name="isFavorite">Optional favourite filter (requires <paramref name="user"/>).</param>
     /// <param name="isPlayed">Optional played filter (requires <paramref name="user"/>).</param>
     /// <param name="isResumable">Optional "in progress" filter (requires <paramref name="user"/>).</param>
+    /// <param name="withUserData">Whether the items carry their user data. Pass <c>false</c> only when no returned item
+    /// reaches <see cref="IUserDataGateway.Get"/>: Jellyfin would cache empty user data for it (docs/REVIEW.md PERF-2).</param>
     /// <returns>The items.</returns>
-    IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null);
+    IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null, bool withUserData = true);
 
     /// <summary>
     /// Gets the people (cast and crew) of several items.

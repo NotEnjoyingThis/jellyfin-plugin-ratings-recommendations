@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Jellyfin.Data.Enums;
 using Jellyfin.Database.Implementations.Entities;
+using MediaBrowser.Controller.Dto;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 
@@ -44,7 +45,7 @@ public sealed class JellyfinLibraryGateway : ILibraryGateway
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null)
+    public IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null, bool withUserData = true)
     {
         var query = new InternalItemsQuery(user)
         {
@@ -53,6 +54,10 @@ public sealed class JellyfinLibraryGateway : ILibraryGateway
             IsFavorite = isFavorite,
             IsPlayed = isPlayed,
             IsResumable = isResumable,
+
+            // The default options also load images and the user data of every user (one joined row each): never images,
+            // user data only when asked (docs/REVIEW.md PERF-2).
+            DtoOptions = new DtoOptions { EnableImages = false, EnableUserData = withUserData },
         };
         return _libraryManager.GetItemList(query);
     }

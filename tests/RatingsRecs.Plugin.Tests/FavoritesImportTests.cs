@@ -50,7 +50,7 @@ public sealed class FavoritesImportTests : IDisposable
     {
         public BaseItem? GetItem(Guid id) => items.FirstOrDefault(i => i.Id == id);
 
-        public IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null) => items;
+        public IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null, bool withUserData = true) => items;
 
         public bool IsVisible(BaseItem item, User user) => true;
 

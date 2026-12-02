@@ -62,7 +62,7 @@ public sealed class RecommendationCacheTests : IDisposable
     {
         public BaseItem? GetItem(Guid id) => items.FirstOrDefault(i => i.Id == id);
 
-        public IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null)
+        public IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null, bool withUserData = true)
             => isFavorite is null && isPlayed is null && isResumable is null ? items.Where(i => kinds.Contains(i.GetBaseItemKind())).ToList() : [];
 
         public bool IsVisible(BaseItem item, User user) => true;
