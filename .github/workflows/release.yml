@@ -54,6 +54,9 @@ jobs:
       - name: Test
         run: |
           node --test scripts/release.test.mjs
+          # The same web client checks as CI: a tag pushed before CI finished must not publish a broken ratings.js.
+          node --check src/Jellyfin.Plugin.RatingsRecs/Web/ratings.js
+          node --test tests/web/ratings.test.cjs
           dotnet test Jellyfin.Plugin.RatingsRecommendations.sln -c Release
 
       - name: Package (both zips, reproducible)
