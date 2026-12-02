@@ -28,6 +28,7 @@ public sealed class RecommendationService : IDisposable
     private readonly IPluginConfigProvider _config;
     private readonly TimeProvider _clock;
     private readonly ILogger<RecommendationService> _logger;
+    private int _computingAll;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RecommendationService"/> class.
@@ -94,29 +95,43 @@ public sealed class RecommendationService : IDisposable
     /// <returns>A task.</returns>
     public async Task ComputeAllAsync(IProgress<double>? progress, CancellationToken cancellationToken)
     {
+        // The 6-hour task and the internal timer (start-up, scan, settings) may coincide: one full pass is enough.
+        if (Interlocked.Exchange(ref _computingAll, 1) == 1)
+        {
+            _logger.LogInformation("A recomputation of every user is already running; this one is skipped");
+            return;
+        }
+
         try
         {
-            CreditsReport = _snapshots.CreditsReport();
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            _logger.LogWarning(ex, "Could not compute the season credits report");
-        }
-
-        var users = _users.GetUsers();
-        for (var i = 0; i < users.Count; i++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                await ComputeAsync(users[i].Id, cancellationToken).ConfigureAwait(false);
+                CreditsReport = _snapshots.CreditsReport();
             }
-            catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+            catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                _logger.LogError(ex, "Recommendations failed for user {UserId}", users[i].Id);
+                _logger.LogWarning(ex, "Could not compute the season credits report");
             }
 
-            progress?.Report(100.0 * (i + 1) / users.Count);
+            var users = _users.GetUsers();
+            for (var i = 0; i < users.Count; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    await ComputeAsync(users[i].Id, cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+                {
+                    _logger.LogError(ex, "Recommendations failed for user {UserId}", users[i].Id);
+                }
+
+                progress?.Report(100.0 * (i + 1) / users.Count);
+            }
+        }
+        finally
+        {
+            Volatile.Write(ref _computingAll, 0);
         }
     }
 

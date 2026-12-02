@@ -1,9 +1,11 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Data.Enums;
 using Jellyfin.Plugin.RatingsRecs.Configuration;
 using Jellyfin.Plugin.RatingsRecs.Ratings;
 using Jellyfin.Plugin.RatingsRecs.Recommendations;
+using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Entities;
 using Microsoft.Extensions.Hosting;
@@ -59,6 +61,23 @@ public sealed class UserDataListener : IHostedService
         return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// Determines whether a playback stop or a "mark as watched" changes "Watched, to rate" or the implicit signals:
+    /// only movies and TV, and a stop only when the item ends up watched ("abandoned" needs 30+ days: the periodic
+    /// task sees it). Music, audiobooks and stops halfway would otherwise recompute the user after every track.
+    /// </summary>
+    /// <param name="reason">The save reason.</param>
+    /// <param name="item">The item.</param>
+    /// <param name="data">The saved user data.</param>
+    /// <returns><c>true</c> when the user should be recomputed.</returns>
+    public static bool ChangesWatchSignals(UserDataSaveReason reason, BaseItem item, UserItemData data)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(data);
+        var video = item.GetBaseItemKind() is BaseItemKind.Movie or BaseItemKind.Episode or BaseItemKind.Series or BaseItemKind.Season;
+        return video && (reason == UserDataSaveReason.TogglePlayed || data.Played);
+    }
+
     private void OnUserDataSaved(object? sender, UserDataSaveEventArgs e)
     {
         try
@@ -68,10 +87,13 @@ public sealed class UserDataListener : IHostedService
                 return;
             }
 
-            // Something was watched (or marked watched/unwatched): "Rate these" and the implicit signals change.
             if (e.SaveReason is UserDataSaveReason.PlaybackFinished or UserDataSaveReason.TogglePlayed)
             {
-                _scheduler.ScheduleUser(e.UserId, RecomputeScheduler.RatingDebounce);
+                if (ChangesWatchSignals(e.SaveReason, e.Item, e.UserData))
+                {
+                    _scheduler.ScheduleUser(e.UserId, RecomputeScheduler.RatingDebounce);
+                }
+
                 return;
             }
 
