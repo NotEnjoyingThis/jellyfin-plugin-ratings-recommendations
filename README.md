@@ -151,15 +151,16 @@ starting from the best-matching season instead of season 1.
 ## Privacy
 
 The plugin makes **no outgoing network calls** and collects **no usage statistics**. Ratings stay in the plugin's data
-folder on your server (one JSON file per user) and in Jellyfin's own database. Deleting a user in Jellyfin deletes
-their rating files. To restore rating files by hand, stop Jellyfin first: a running server overwrites them with what
+folder on your server, `plugins/configurations/Jellyfin.Plugin.RatingsRecs/ratings/<userId>.json` (one file per user),
+and in Jellyfin's own database. Deleting a user in Jellyfin deletes their rating files. To restore rating files by hand, stop Jellyfin first: a running server overwrites them with what
 it holds in memory.
 
 ## Migrating from Jellyfin 10.11 to 12
 
 Jellyfin recommends removing third-party plugins before a major upgrade:
 
-1. Settings page → **Export CSV** (backup of all ratings).
+1. Settings page → Tools → **Export CSV** for every user (the export covers the user picked there), or copy the
+   `ratings/` folder above.
 2. Upgrade Jellyfin to 12, then install the plugin from the catalog (the `jf12` build is chosen automatically).
 3. Settings page → **Import CSV**.
 
@@ -194,8 +195,13 @@ reload the dashboard with Ctrl+F5.
 **The settings page says "This is the build for Jellyfin 10.11 but the server runs 12".** A zip for the other Jellyfin
 version was installed by hand: remove the plugin and install it from the catalog, which picks the right build.
 
-**Can other users see my ratings?** No. Every user has separate ratings and recommendations; only administrators can
-export other users' ratings.
+**Can other users see my ratings?** No. Every user has separate ratings and recommendations. Administrators (and API
+keys) can read, export, change and delete other users' ratings.
+
+**How do I remove the plugin and its data?** Uninstall it from Dashboard → Plugins, restart, then delete the folder
+`plugins/configurations/Jellyfin.Plugin.RatingsRecs/` and the settings file `Jellyfin.Plugin.RatingsRecs.xml` next to
+it. The ratings copied onto Jellyfin's `Rating`/`Likes`/favourites
+stay, by design.
 
 ## Building locally
 

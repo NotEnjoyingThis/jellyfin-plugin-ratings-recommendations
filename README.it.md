@@ -155,15 +155,16 @@ i consigli indicheranno da quale stagione partire invece della stagione 1.
 ## Privacy
 
 Il plugin **non fa chiamate di rete in uscita** e **non raccoglie statistiche d'uso**. I voti restano nella cartella
-dati del plugin sul tuo server (un file JSON per utente) e nel database di Jellyfin. Eliminando un utente in Jellyfin
-si eliminano anche i suoi file dei voti. Per ripristinare i file dei voti a mano, ferma prima Jellyfin: un server acceso
+dati del plugin sul tuo server, `plugins/configurations/Jellyfin.Plugin.RatingsRecs/ratings/<userId>.json` (un file
+per utente), e nel database di Jellyfin. Eliminando un utente in Jellyfin si eliminano anche i suoi file dei voti. Per ripristinare i file dei voti a mano, ferma prima Jellyfin: un server acceso
 li sovrascrive con ciò che ha in memoria.
 
 ## Migrazione da Jellyfin 10.11 a 12
 
 Jellyfin consiglia di rimuovere i plugin di terze parti prima di un aggiornamento importante:
 
-1. Pagina impostazioni → **Esporta CSV** (copia di tutti i voti).
+1. Pagina impostazioni → Strumenti → **Esporta CSV** per ogni utente (l'export riguarda l'utente scelto lì), oppure
+   copia la cartella `ratings/` indicata sopra.
 2. Aggiorna Jellyfin alla 12, poi installa il plugin dal catalogo (la build `jf12` viene scelta da sola).
 3. Pagina impostazioni → **Importa CSV**.
 
@@ -199,8 +200,13 @@ pagina precedente: ricarica il pannello di controllo con Ctrl+F5.
 **La pagina impostazioni dice "This is the build for Jellyfin 10.11 but the server runs 12".** È stato installato a
 mano lo zip per l'altra versione di Jellyfin: rimuovi il plugin e installalo dal catalogo, che sceglie la build giusta.
 
-**Gli altri utenti vedono i miei voti?** No. Ogni utente ha voti e consigli separati; solo gli amministratori possono
-esportare i voti degli altri.
+**Gli altri utenti vedono i miei voti?** No. Ogni utente ha voti e consigli separati. Gli amministratori (e le chiavi
+API) possono leggere, esportare, cambiare e cancellare i voti degli altri.
+
+**Come rimuovo il plugin e i suoi dati?** Disinstallalo da Pannello di controllo → Plugin, riavvia, poi cancella la
+cartella `plugins/configurations/Jellyfin.Plugin.RatingsRecs/` e il file delle impostazioni `Jellyfin.Plugin.RatingsRecs.xml`
+accanto. I voti copiati su `Rating`/`Likes`/Preferiti di
+Jellyfin restano, per scelta.
 
 ## Compilare in locale
 

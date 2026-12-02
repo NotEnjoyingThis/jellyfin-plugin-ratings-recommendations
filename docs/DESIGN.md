@@ -273,11 +273,14 @@ Jellyfin.Plugin.RatingsRecommendations.sln
 | `PUT /RatingsRecs/Ratings/{itemId}` body `{ "value": -3 }` | Imposta o cambia il voto |
 | `DELETE /RatingsRecs/Ratings/{itemId}` | Toglie il voto |
 | `GET /RatingsRecs/Recommendations?limit=20&type=Movie` | Consigli con spiegazione |
-| `GET /RatingsRecs/Onboarding?limit=20` | Riga "Valuta questi" |
+| `GET /RatingsRecs/RateThese?limit=20&type=Movie` | Riga "Già visti, da valutare" (era `Onboarding`, vedi deviazione 44 in NOTES) |
+| `POST /RatingsRecs/Ratings/{seriesId}/CopyToSeasons` | Copia il voto della serie sulle stagioni |
+| `GET` · `PUT /RatingsRecs/Preferences` | Preferenze dell'utente (modalità serie) |
+| `GET /RatingsRecs/Status` | Stato del plugin e degli hook (pagina impostazioni) |
 | `GET /RatingsRecs/Export` · `POST /RatingsRecs/Import` | CSV dei voti (solo admin per altri utenti) |
 | `POST /RatingsRecs/ImportFavorites` | Converte i Preferiti in voti +3 |
 
-Endpoint aggiuntivo per la riga della pagina dettaglio: `GET /RatingsRecs/Similar/{itemId}?limit=12` restituisce i media simili a quello aperto, ordinati col profilo di gusto dell'utente.
+Le deviazioni 12, 13, 24 e 44 in `docs/NOTES.md` descrivono le differenze dall'API pensata qui. Endpoint aggiuntivo per la riga della pagina dettaglio: `GET /RatingsRecs/Similar/{itemId}?limit=12` restituisce i media simili a quello aperto, ordinati col profilo di gusto dell'utente.
 
 Tutte le chiamate richiedono autenticazione; l'utente viene dal token, mai da un parametro, salvo per gli admin. Le risposte dei consigli restituiscono `BaseItemDto` standard (tramite `IDtoService`), così il client web li disegna come card normali.
 

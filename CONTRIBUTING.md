@@ -64,7 +64,7 @@ Status messages on the settings page come from the server log and stay in Englis
 ## Releases (maintainers)
 
 1. On `main`: rename `## [Unreleased]` in `CHANGELOG.md` to `## [X.Y.Z] - YYYY-MM-DD` (and start a new empty
-   `Unreleased`); for the first release also remove the "in development" note at the top of both READMEs. Commit and push.
+   `Unreleased`). Commit and push.
 2. Push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`. One tag at a time: wait for its Release workflow to finish
    before pushing the next one (a queued run is cancelled by a newer one), and do not push to `main` meanwhile.
 
