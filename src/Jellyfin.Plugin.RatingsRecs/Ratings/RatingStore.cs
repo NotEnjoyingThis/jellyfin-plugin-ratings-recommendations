@@ -306,7 +306,28 @@ public sealed class RatingStore : IRatingStore
     /// <inheritdoc />
     public void DeleteUser(Guid userId)
     {
-        _users.TryRemove(userId, out _);
+        // A save already holding the user's lock finishes first, then the files go and later writes are refused: the
+        // save must not write the file back after the delete (docs/REVIEW-2.md A-3).
+        if (_users.TryRemove(userId, out var lazy) && lazy.IsValueCreated)
+        {
+            var user = lazy.Value;
+            var gate = user.Gate;
+            lock (gate)
+            {
+                user.ReadOnlyReason = "The user has been deleted.";
+                DeleteFiles(userId);
+            }
+        }
+        else
+        {
+            DeleteFiles(userId);
+        }
+
+        _logger.LogInformation("Deleted the rating files of deleted user {UserId}", userId);
+    }
+
+    private void DeleteFiles(Guid userId)
+    {
         if (!Directory.Exists(_directory))
         {
             return;
@@ -317,8 +338,6 @@ public sealed class RatingStore : IRatingStore
         {
             TryDelete(file);
         }
-
-        _logger.LogInformation("Deleted the rating files of deleted user {UserId}", userId);
     }
 
     private static bool IsKnownSource(string source)
