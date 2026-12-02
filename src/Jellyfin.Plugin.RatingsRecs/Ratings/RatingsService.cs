@@ -106,8 +106,14 @@ public sealed class RatingsService
 
         lock (Gate(user.Id))
         {
-            entry = _store.SetExplicit(user.Id, item.Id, itemType, value, (item as Season)?.SeriesId);
-            _mirror.Apply(user, item, value);
+            // A Favourite the plugin turned on with +3 is turned off again when the +3 goes (docs/REVIEW.md UDS-5);
+            // one that was there before stays.
+            var previous = _store.Get(user.Id, item.Id);
+            var wasByPlugin = previous?.FavoriteByPlugin == true;
+            var byPlugin = value == RatingLevels.Amazing && _config.Current.AmazingSetsFavorite
+                && (wasByPlugin || !_mirror.IsFavorite(user, item));
+            entry = _store.SetExplicit(user.Id, item.Id, itemType, value, (item as Season)?.SeriesId, byPlugin);
+            _mirror.Apply(user, item, value, clearFavorite: wasByPlugin && !byPlugin);
         }
 
         return RatingOutcome.Ok;
@@ -130,7 +136,7 @@ public sealed class RatingsService
                 var item = FindVisible(user, itemId);
                 if (item is not null)
                 {
-                    _mirror.Apply(user, item, null);
+                    _mirror.Apply(user, item, null, clearFavorite: removed.FavoriteByPlugin);
                 }
             }
 

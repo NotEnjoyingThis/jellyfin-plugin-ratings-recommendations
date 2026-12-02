@@ -99,7 +99,7 @@ public sealed class RatingStore : IRatingStore
     }
 
     /// <inheritdoc />
-    public RatingEntry SetExplicit(Guid userId, Guid itemId, string itemType, int value, Guid? seriesId = null)
+    public RatingEntry SetExplicit(Guid userId, Guid itemId, string itemType, int value, Guid? seriesId = null, bool favoriteByPlugin = false)
     {
         ValidateLevel(value);
         var user = Load(userId);
@@ -120,6 +120,7 @@ public sealed class RatingStore : IRatingStore
                 CreatedUtc = existing?.CreatedUtc ?? now,
                 UpdatedUtc = now,
                 SeriesId = seriesId,
+                FavoriteByPlugin = favoriteByPlugin,
             };
             user.Ratings[itemId] = entry;
             Save(userId, user, undo);

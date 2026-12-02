@@ -43,6 +43,8 @@ The section of each version is used for the GitHub Release notes and the `change
 - Hearts set through `POST /UserItems/{id}/UserData` count as Favourites; a change from another app at the same moment
   as one of ours is no longer ignored; a failed copy onto Jellyfin's own fields leaves its cache unchanged.
 - A failed on-demand computation is retried at the next request.
+- A Favourite turned on by Amazing is turned off when that rating is removed or lowered to Good (one you had before
+  stays); removing a heart in another app removes the implicit +3 also while "a heart from other apps counts" is off.
 - Recommendations: "because you liked X" never names a title that was only watched; specials are not the best or start
   season; the cold start counts only the ratings the engine uses; movies already started are not recommended.
 - Jellyfin 10.11 override: honours `mediaType`, changes `/Movies/Recommendations` only when every category is reordered,

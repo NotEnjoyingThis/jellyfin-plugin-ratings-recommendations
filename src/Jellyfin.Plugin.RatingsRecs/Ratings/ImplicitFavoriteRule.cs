@@ -21,12 +21,14 @@ public static class ImplicitFavoriteRule
     public static bool Apply(IRatingStore store, Guid userId, Guid itemId, string itemType, bool isFavorite, bool enabled)
     {
         ArgumentNullException.ThrowIfNull(store);
+        var existing = store.Get(userId, itemId);
+
+        // Switched off: no new implicit ratings, but a heart taken away still removes the one it made (docs/REVIEW.md UDS-5).
         if (!enabled)
         {
-            return false;
+            return !isFavorite && existing is { IsExplicit: false } && store.RemoveImplicit(userId, itemId);
         }
 
-        var existing = store.Get(userId, itemId);
         if (existing is { IsExplicit: true })
         {
             return false;

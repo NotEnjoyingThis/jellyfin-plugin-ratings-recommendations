@@ -1,0 +1,120 @@
+using System;
+using System.Collections.Generic;
+using Jellyfin.Data.Enums;
+using Jellyfin.Database.Implementations.Entities;
+using Jellyfin.Plugin.RatingsRecs.Compat;
+using Jellyfin.Plugin.RatingsRecs.Configuration;
+using Jellyfin.Plugin.RatingsRecs.Ratings;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.Movies;
+using MediaBrowser.Model.Entities;
+using Microsoft.Extensions.Logging.Abstractions;
+using RatingsRecs.Plugin.Tests.Support;
+using Xunit;
+
+namespace RatingsRecs.Plugin.Tests;
+
+// docs/REVIEW.md UDS-5: a Favourite turned on by a +3 goes away with the +3; one that was there before stays.
+public sealed class FavoriteByPluginTests : IDisposable
+{
+    private readonly TempDirectory _dir = new();
+    private readonly User _user = new("viewer", "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider", "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider");
+    private readonly Movie _movie = new() { Id = Guid.NewGuid(), Name = "Film" };
+    private readonly MemoryUserData _userData = new();
+    private readonly RatingStore _store;
+    private readonly RatingsService _service;
+
+    public FavoriteByPluginTests()
+    {
+        _store = new RatingStore(_dir.Path, NullLogger<RatingStore>.Instance, TimeProvider.System);
+        var config = new FixedConfig();
+        var mirror = new NativeMirror(_userData, new SelfWriteGuard(), config, NullLogger<NativeMirror>.Instance);
+        _service = new RatingsService(_store, mirror, new OneItemLibrary(_movie), TimeProvider.System, config, NullLogger<RatingsService>.Instance);
+    }
+
+    public void Dispose() => _dir.Dispose();
+
+    [Fact]
+    public void RemovingAnAmazingThatSetTheFavourite_TurnsItOff()
+    {
+        _service.Set(_user, _movie.Id, RatingLevels.Amazing, out _);
+        Assert.True(_userData.Data.IsFavorite);
+
+        _service.Remove(_user, _movie.Id);
+
+        Assert.False(_userData.Data.IsFavorite);
+    }
+
+    [Fact]
+    public void LoweringAnAmazingThatSetTheFavourite_TurnsItOff()
+    {
+        _service.Set(_user, _movie.Id, RatingLevels.Amazing, out _);
+        _service.Set(_user, _movie.Id, RatingLevels.Amazing, out _);
+
+        _service.Set(_user, _movie.Id, RatingLevels.Good, out _);
+
+        Assert.False(_userData.Data.IsFavorite);
+        Assert.False(_store.Get(_user.Id, _movie.Id)!.FavoriteByPlugin);
+    }
+
+    [Fact]
+    public void AFavouriteFromBeforeTheRating_Stays()
+    {
+        _userData.Data.IsFavorite = true;
+        _service.Set(_user, _movie.Id, RatingLevels.Amazing, out _);
+
+        _service.Set(_user, _movie.Id, RatingLevels.Good, out _);
+        Assert.True(_userData.Data.IsFavorite);
+
+        _service.Remove(_user, _movie.Id);
+        Assert.True(_userData.Data.IsFavorite);
+    }
+
+    [Fact]
+    public void TheFlagSurvivesAReload()
+    {
+        _service.Set(_user, _movie.Id, RatingLevels.Amazing, out _);
+
+        var reloaded = new RatingStore(_dir.Path, NullLogger<RatingStore>.Instance, TimeProvider.System);
+
+        Assert.True(reloaded.Get(_user.Id, _movie.Id)!.FavoriteByPlugin);
+    }
+
+    [Fact]
+    public void HeartRemovedWhileTheRuleIsOff_StillRemovesTheImplicitRating()
+    {
+        ImplicitFavoriteRule.Apply(_store, _user.Id, _movie.Id, "Movie", isFavorite: true, enabled: true);
+
+        Assert.True(ImplicitFavoriteRule.Apply(_store, _user.Id, _movie.Id, "Movie", isFavorite: false, enabled: false));
+        Assert.Null(_store.Get(_user.Id, _movie.Id));
+    }
+
+    private sealed class MemoryUserData : IUserDataGateway
+    {
+        public UserItemData Data { get; } = new() { Key = "k" };
+
+        public UserItemData? Get(User user, BaseItem item) => Data;
+
+        public void Save(User user, BaseItem item, UserItemData data, UserDataSaveReason reason)
+        {
+        }
+    }
+
+    private sealed class OneItemLibrary(BaseItem item) : ILibraryGateway
+    {
+        public BaseItem? GetItem(Guid id) => id == item.Id ? item : null;
+
+        public IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null, bool withUserData = true) => [item];
+
+        public bool IsVisible(BaseItem candidate, User user) => true;
+
+        public IReadOnlyDictionary<Guid, IReadOnlyList<PersonInfo>> GetPeople(IReadOnlyList<BaseItem> items) => new Dictionary<Guid, IReadOnlyList<PersonInfo>>();
+
+        public IReadOnlyList<Guid> GetLibraryIds(BaseItem candidate) => [];
+    }
+
+    private sealed class FixedConfig : IPluginConfigProvider
+    {
+        public PluginConfiguration Current { get; } = new();
+    }
+}

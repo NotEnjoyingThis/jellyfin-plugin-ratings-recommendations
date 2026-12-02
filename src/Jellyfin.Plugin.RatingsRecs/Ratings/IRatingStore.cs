@@ -44,8 +44,9 @@ public interface IRatingStore
     /// <param name="itemType">The item type.</param>
     /// <param name="value">The canonical level.</param>
     /// <param name="seriesId">The series id for seasons.</param>
+    /// <param name="favoriteByPlugin">Whether this rating turned the native Favourite on (see <see cref="RatingEntry.FavoriteByPlugin"/>).</param>
     /// <returns>The stored rating.</returns>
-    RatingEntry SetExplicit(Guid userId, Guid itemId, string itemType, int value, Guid? seriesId = null);
+    RatingEntry SetExplicit(Guid userId, Guid itemId, string itemType, int value, Guid? seriesId = null, bool favoriteByPlugin = false);
 
     /// <summary>
     /// Sets an implicit rating unless an explicit one exists.

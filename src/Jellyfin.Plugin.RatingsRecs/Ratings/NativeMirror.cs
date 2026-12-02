@@ -35,13 +35,22 @@ public sealed class NativeMirror
     }
 
     /// <summary>
+    /// Gets whether the item is a native Favourite of the user.
+    /// </summary>
+    /// <param name="user">The user.</param>
+    /// <param name="item">The item.</param>
+    /// <returns><c>true</c> if it is.</returns>
+    public bool IsFavorite(User user, BaseItem item) => _userData.Get(user, item)?.IsFavorite == true;
+
+    /// <summary>
     /// Mirrors a level (or its removal) onto native user data.
     /// </summary>
     /// <param name="user">The user.</param>
     /// <param name="item">The item.</param>
     /// <param name="level">The level, or <c>null</c> when the rating was removed.</param>
+    /// <param name="clearFavorite">Whether to turn off a Favourite that a +3 of the plugin turned on (removed or lowered to +1).</param>
     /// <returns><c>true</c> if the native data was written.</returns>
-    public bool Apply(User user, BaseItem item, int? level)
+    public bool Apply(User user, BaseItem item, int? level, bool clearFavorite = false)
     {
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(item);
@@ -55,6 +64,11 @@ public sealed class NativeMirror
             }
 
             var plan = NativeMirrorPlan.For(level, _config.Current.AmazingSetsFavorite);
+            if (clearFavorite && plan.IsFavorite is null && level != RatingLevels.Amazing)
+            {
+                plan = plan with { IsFavorite = false };
+            }
+
             var previousRating = data.Rating;
             var previousFavorite = data.IsFavorite;
             data.Rating = plan.Rating;

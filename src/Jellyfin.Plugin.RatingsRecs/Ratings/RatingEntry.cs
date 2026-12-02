@@ -52,6 +52,14 @@ public sealed record RatingEntry
     public Guid? SeriesId { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether this +3 turned the native Favourite on (it was off before), so lowering or removing
+    /// the rating turns it off again (docs/REVIEW.md UDS-5). Absent from files written before it existed.
+    /// </summary>
+    [JsonPropertyName("favoriteByPlugin")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FavoriteByPlugin { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether this is an explicit rating.
     /// </summary>
     [JsonIgnore]
