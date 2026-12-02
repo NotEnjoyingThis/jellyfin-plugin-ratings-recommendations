@@ -89,6 +89,40 @@ public sealed class FavoriteByPluginTests : IDisposable
         Assert.Equal(RatingLevels.Good, _store.Get(_user.Id, _movie.Id)!.Value);
     }
 
+    // docs/REVIEW-2.md B-2: an import follows the same rule as a rating given on the item's page.
+    [Fact]
+    public void ImportOfANewerAmazing_KeepsTheHeartThePluginOwns()
+    {
+        _service.Set(_user, _movie.Id, RatingLevels.Amazing, out _);
+
+        _service.ImportCsv(_user, Csv(RatingLevels.Amazing));
+        _service.Remove(_user, _movie.Id);
+
+        Assert.False(_userData.Data.IsFavorite);
+    }
+
+    [Fact]
+    public void ImportLoweringAnAmazing_TurnsTheHeartOff()
+    {
+        _service.Set(_user, _movie.Id, RatingLevels.Amazing, out _);
+
+        _service.ImportCsv(_user, Csv(RatingLevels.Good));
+
+        Assert.Equal(RatingLevels.Good, _store.Get(_user.Id, _movie.Id)!.Value);
+        Assert.False(_userData.Data.IsFavorite);
+    }
+
+    [Fact]
+    public void ImportedAmazing_OwnsTheHeartItTurnedOn()
+    {
+        _service.ImportCsv(_user, Csv(RatingLevels.Amazing));
+        Assert.True(_userData.Data.IsFavorite);
+
+        _service.Remove(_user, _movie.Id);
+
+        Assert.False(_userData.Data.IsFavorite);
+    }
+
     [Fact]
     public void TheFlagSurvivesAReload()
     {
@@ -106,6 +140,14 @@ public sealed class FavoriteByPluginTests : IDisposable
 
         Assert.True(ImplicitFavoriteRule.Apply(_store, _user.Id, _movie.Id, "Movie", isFavorite: false, enabled: false));
         Assert.Null(_store.Get(_user.Id, _movie.Id));
+    }
+
+    // A rating dated a minute from now: newer than the one already stored.
+    private string Csv(int value)
+    {
+        var when = DateTime.UtcNow.AddMinutes(1).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
+        return "itemId,itemType,value,source,createdUtc,updatedUtc\n"
+            + _movie.Id.ToString("D") + ",Movie," + value.ToString(System.Globalization.CultureInfo.InvariantCulture) + "," + RatingSources.Explicit + "," + when + "," + when + "\n";
     }
 
     private sealed class MemoryUserData : IUserDataGateway

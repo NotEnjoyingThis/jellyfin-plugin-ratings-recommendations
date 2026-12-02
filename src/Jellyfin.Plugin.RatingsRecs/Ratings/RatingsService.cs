@@ -110,8 +110,7 @@ public sealed class RatingsService
             // one that was there before stays.
             var previous = _store.Get(user.Id, item.Id);
             var wasByPlugin = previous?.FavoriteByPlugin == true;
-            var byPlugin = value == RatingLevels.Amazing && _config.Current.AmazingSetsFavorite
-                && (wasByPlugin || !_mirror.IsFavorite(user, item));
+            var byPlugin = PluginOwnsFavorite(user, item, value, previous);
             entry = _store.SetExplicit(user.Id, item.Id, itemType, value, (item as Season)?.SeriesId, byPlugin);
             _mirror.Apply(user, item, value, clearFavorite: wasByPlugin && !byPlugin);
         }
@@ -241,7 +240,7 @@ public sealed class RatingsService
         var parsed = RatingsCsv.Parse(csv, _clock.GetUtcNow().UtcDateTime);
         var matcher = new Lazy<ItemMatcher>(() => new ItemMatcher(_library.GetItems(user, MatchableKinds)));
         var now = _clock.GetUtcNow().UtcDateTime;
-        var matched = new List<RatingEntry>();
+        var matched = new List<(RatingEntry Entry, BaseItem Item)>();
         var unmatched = new List<string>();
 
         foreach (var row in parsed.Rows)
@@ -269,22 +268,31 @@ public sealed class RatingsService
                 entry = entry with { CreatedUtc = now, UpdatedUtc = now };
             }
 
-            matched.Add(entry);
+            matched.Add((entry, item));
         }
 
         MergeResult merge;
         lock (Gate(user.Id))
         {
-            merge = _store.Merge(user.Id, matched);
-            foreach (var entry in matched.Where(e => e.IsExplicit))
+            // The Favourite follows the same rule as a rating given on the item's page (docs/REVIEW-2.md B-2).
+            var ownedBefore = new HashSet<Guid>();
+            var entries = matched.Select(m =>
             {
-                if (_store.Get(user.Id, entry.ItemId) is { IsExplicit: true } current && current.Value == entry.Value)
+                var previous = _store.Get(user.Id, m.Item.Id);
+                if (previous?.FavoriteByPlugin == true)
                 {
-                    var item = FindVisible(user, entry.ItemId);
-                    if (item is not null && RateableItems.GetItemType(item, SeriesRatingMode.Both) is not null)
-                    {
-                        _mirror.Apply(user, item, current.Value);
-                    }
+                    ownedBefore.Add(m.Item.Id);
+                }
+
+                return m.Entry with { FavoriteByPlugin = m.Entry.IsExplicit && PluginOwnsFavorite(user, m.Item, m.Entry.Value, previous) };
+            }).ToList();
+            merge = _store.Merge(user.Id, entries);
+            foreach (var (entry, item) in matched.Where(m => m.Entry.IsExplicit))
+            {
+                if (_store.Get(user.Id, item.Id) is { IsExplicit: true } current && current.Value == entry.Value
+                    && RateableItems.GetItemType(item, SeriesRatingMode.Both) is not null)
+                {
+                    _mirror.Apply(user, item, current.Value, clearFavorite: ownedBefore.Contains(item.Id) && !current.FavoriteByPlugin);
                 }
             }
         }
@@ -366,6 +374,11 @@ public sealed class RatingsService
     };
 
     private object Gate(Guid userId) => _gates.GetOrAdd(userId, _ => new object());
+
+    // A +3 owns the Favourite when the option is on and the heart was off, or already its own (docs/REVIEW.md UDS-5).
+    private bool PluginOwnsFavorite(User user, BaseItem item, int value, RatingEntry? previous)
+        => value == RatingLevels.Amazing && _config.Current.AmazingSetsFavorite
+            && (previous?.FavoriteByPlugin == true || !_mirror.IsFavorite(user, item));
 
     private BaseItem? FindVisible(User user, Guid itemId)
     {
