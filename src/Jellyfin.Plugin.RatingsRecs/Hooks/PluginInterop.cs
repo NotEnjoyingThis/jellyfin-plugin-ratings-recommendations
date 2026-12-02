@@ -18,7 +18,7 @@ public static class PluginInterop
     /// </summary>
     /// <param name="assemblyName">The assembly simple name.</param>
     /// <returns><c>true</c> when loaded.</returns>
-    public static bool IsLoaded(string assemblyName) => Find(assemblyName) is not null;
+    public static bool IsLoaded(string assemblyName) => Find(assemblyName).Length > 0;
 
     /// <summary>
     /// Invokes a static method that takes one JSON object.
@@ -30,14 +30,25 @@ public static class PluginInterop
     /// <returns><c>null</c> on success, otherwise the state and a message for the settings page.</returns>
     public static (HookState State, string Message)? InvokeWithJson(string assemblyName, string typeName, string methodName, string json)
     {
+        // Another plugin may carry a copy of the companion assembly, or a plugin that failed to load may keep one loaded:
+        // try every copy and stop at the first that accepts the call (docs/REVIEW.md HOOK-4).
+        (HookState State, string Message)? result = (HookState.Unavailable, assemblyName + " is not installed.");
+        foreach (var assembly in Find(assemblyName))
+        {
+            result = InvokeWithJson(assembly, assemblyName, typeName, methodName, json);
+            if (result is null)
+            {
+                return null;
+            }
+        }
+
+        return result;
+    }
+
+    private static (HookState State, string Message)? InvokeWithJson(Assembly assembly, string assemblyName, string typeName, string methodName, string json)
+    {
         try
         {
-            var assembly = Find(assemblyName);
-            if (assembly is null)
-            {
-                return (HookState.Unavailable, assemblyName + " is not installed.");
-            }
-
             var method = assembly.GetType(typeName)?.GetMethod(methodName, BindingFlags.Public | BindingFlags.Static);
             var parameterType = method?.GetParameters() is { Length: 1 } parameters ? parameters[0].ParameterType : null;
             var parse = parameterType?.GetMethod("Parse", BindingFlags.Public | BindingFlags.Static, null, [typeof(string)], null);
@@ -56,7 +67,8 @@ public static class PluginInterop
         }
     }
 
-    private static Assembly? Find(string assemblyName) => AssemblyLoadContext.All
+    private static Assembly[] Find(string assemblyName) => AssemblyLoadContext.All
         .SelectMany(context => context.Assemblies)
-        .FirstOrDefault(a => string.Equals(a.GetName().Name, assemblyName, StringComparison.Ordinal));
+        .Where(a => string.Equals(a.GetName().Name, assemblyName, StringComparison.Ordinal))
+        .ToArray();
 }

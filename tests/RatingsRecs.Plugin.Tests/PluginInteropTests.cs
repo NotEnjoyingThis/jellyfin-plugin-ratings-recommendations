@@ -1,3 +1,4 @@
+using System.Runtime.Loader;
 using Jellyfin.Plugin.RatingsRecs.Hooks;
 using Xunit;
 
@@ -26,6 +27,28 @@ public class PluginInteropTests
         Assert.Equal("{\"id\":1}", SingleInterface.Last?.Json);
     }
 
+    // docs/REVIEW.md HOOK-4: a broken copy of a companion assembly loaded first must not hide the working one.
+    [Fact]
+    public void SecondCopyOfTheAssembly_IsTriedWhenTheFirstFails()
+    {
+        var context = new AssemblyLoadContext("second copy", isCollectible: true);
+        try
+        {
+            var copy = context.LoadFromAssemblyPath(typeof(PluginInteropTests).Assembly.Location);
+            var working = copy.GetType(typeof(FlakyInterface).FullName!)!;
+            working.GetProperty(nameof(FlakyInterface.Works))!.SetValue(null, true);
+
+            var result = PluginInterop.InvokeWithJson(AssemblyName, typeof(FlakyInterface).FullName!, nameof(FlakyInterface.Register), "{}");
+
+            Assert.Null(result);
+            Assert.Equal(1, working.GetProperty(nameof(FlakyInterface.Calls))!.GetValue(null));
+        }
+        finally
+        {
+            context.Unload();
+        }
+    }
+
     [Fact]
     public void MissingAssembly_IsUnavailable()
     {
@@ -48,6 +71,23 @@ public class PluginInteropTests
 
         public static void Register(string payload)
         {
+        }
+    }
+
+    internal static class FlakyInterface
+    {
+        public static bool Works { get; set; }
+
+        public static int Calls { get; private set; }
+
+        public static void Register(Payload payload)
+        {
+            if (!Works)
+            {
+                throw new System.InvalidOperationException("Instance is null in this copy.");
+            }
+
+            Calls++;
         }
     }
 
