@@ -68,6 +68,46 @@ public class RatingsCsvTests
         Assert.Equal(name, parsed.ImdbId);
     }
 
+    // docs/REVIEW.md API-6: malformed or regional files are reported or read, never silently merged.
+    [Fact]
+    public void Parse_UnclosedQuote_IsAnError()
+    {
+        var parsed = RatingsCsv.Parse("itemType,value,name\r\nMovie,3,\"Broken\r\nMovie,1,B\r\n");
+
+        Assert.Empty(parsed.Rows);
+        Assert.Contains(parsed.Errors, e => e.Line == 2 && e.Message.Contains("quote", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Parse_AcceptsSemicolonsAndLoneCarriageReturns()
+    {
+        var parsed = RatingsCsv.Parse("itemType;value;name\rMovie;3;\"A; B\"\rMovie;-1;C\r");
+
+        Assert.Empty(parsed.Errors);
+        Assert.Equal(new[] { "A; B", "C" }, parsed.Rows.Select(r => r.Name));
+    }
+
+    [Theory]
+    [InlineData("31/12/2026")]
+    [InlineData("1/2/2026")]
+    public void Parse_AcceptsOnlyIsoDates(string date)
+    {
+        var parsed = RatingsCsv.Parse("itemType,value,name,updatedUtc\r\nMovie,3,A," + date + "\r\n");
+
+        Assert.Empty(parsed.Rows);
+        Assert.Single(parsed.Errors);
+    }
+
+    [Fact]
+    public void Parse_FutureDates_AreLimitedToNow()
+    {
+        var now = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        var row = Assert.Single(RatingsCsv.Parse("itemType,value,name,updatedUtc\r\nMovie,3,A,9999-12-31T00:00:00Z\r\n", now).Rows);
+
+        Assert.Equal(now, row.Entry.UpdatedUtc);
+    }
+
     [Fact]
     public void WriteThenParse_RoundTrips_IncludingQuotesCommasAndNewlines()
     {

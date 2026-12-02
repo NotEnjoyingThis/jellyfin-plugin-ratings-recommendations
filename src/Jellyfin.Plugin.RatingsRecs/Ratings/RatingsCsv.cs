@@ -31,6 +31,9 @@ public static class RatingsCsv
 
     private static readonly string[] AcceptedTypes = ["Movie", "Series", "Season"];
 
+    private static readonly string[] IsoDates =
+        ["yyyy-MM-dd'T'HH:mm:ssK", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd"];
+
     private static readonly char[] FormulaStart = ['=', '+', '-', '@', '\t', '\r'];
 
     /// <summary>
@@ -71,14 +74,20 @@ public static class RatingsCsv
     /// Parses CSV text. Columns are matched by header name (any order, case-insensitive).
     /// Invalid lines are reported and skipped.
     /// </summary>
-    /// <param name="text">The CSV text.</param>
+    /// <param name="text">The CSV text: comma or semicolon separated (taken from the header), CRLF, LF or CR line ends.</param>
+    /// <param name="nowUtc">The current time: later dates are limited to it (default: the system clock).</param>
     /// <returns>Rows and errors.</returns>
-    public static CsvParseResult Parse(string text)
+    public static CsvParseResult Parse(string text, DateTime? nowUtc = null)
     {
         ArgumentNullException.ThrowIfNull(text);
+        var now = nowUtc ?? DateTime.UtcNow;
         var rows = new List<RatingCsvRow>();
         var errors = new List<CsvError>();
-        using var records = ReadRecords(text.TrimStart('﻿')).GetEnumerator();
+        text = text.TrimStart('﻿');
+        var headerEnd = text.IndexOfAny(['\r', '\n']);
+        var headerLine = headerEnd < 0 ? text : text[..headerEnd];
+        var separator = !headerLine.Contains(',', StringComparison.Ordinal) && headerLine.Contains(';', StringComparison.Ordinal) ? ';' : ',';
+        using var records = ReadRecords(text, separator).GetEnumerator();
         if (!records.MoveNext())
         {
             errors.Add(new CsvError(1, "Empty file."));
@@ -102,6 +111,13 @@ public static class RatingsCsv
         while (records.MoveNext())
         {
             var record = records.Current;
+            if (record.Unclosed)
+            {
+                // Everything after the quote would end up in one field: refuse it instead of losing the lines silently.
+                errors.Add(new CsvError(record.Line, "A quote opened on this line is never closed: this line and the rest of the file were not read."));
+                break;
+            }
+
             if (record.Fields.All(string.IsNullOrWhiteSpace))
             {
                 continue;
@@ -117,7 +133,7 @@ public static class RatingsCsv
 
             string Get(int index) => index >= 0 && index < record.Fields.Count ? record.Fields[index].Trim() : string.Empty;
 
-            var error = TryBuildRow(Get, iId, iType, iValue, iSource, iCreated, iUpdated, iSeries, iName, iYear, iImdb, iTmdb, iTvdb, out var row);
+            var error = TryBuildRow(Get, now, iId, iType, iValue, iSource, iCreated, iUpdated, iSeries, iName, iYear, iImdb, iTmdb, iTvdb, out var row);
             if (error is null)
             {
                 rows.Add(row!);
@@ -149,6 +165,7 @@ public static class RatingsCsv
 
     private static string? TryBuildRow(
         Func<int, string> get,
+        DateTime now,
         int iId,
         int iType,
         int iValue,
@@ -195,7 +212,7 @@ public static class RatingsCsv
             return "Invalid source '" + Echo(sourceText) + "'.";
         }
 
-        if (!TryParseDate(get(iCreated), out var created) || !TryParseDate(get(iUpdated), out var updated))
+        if (!TryParseDate(get(iCreated), now, out var created) || !TryParseDate(get(iUpdated), now, out var updated))
         {
             return "Invalid date (use ISO 8601 UTC, e.g. 2026-01-31T20:00:00Z).";
         }
@@ -253,7 +270,7 @@ public static class RatingsCsv
     private static string Restore(string value)
         => value.Length > 1 && value[0] == '\'' && FormulaStart.Contains(value[1]) ? value[1..] : value;
 
-    private static bool TryParseDate(string text, out DateTime? value)
+    private static bool TryParseDate(string text, DateTime now, out DateTime? value)
     {
         value = null;
         if (text.Length == 0)
@@ -261,9 +278,11 @@ public static class RatingsCsv
             return true;
         }
 
-        if (DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var parsed))
+        // ISO 8601 only: "1/2/2026" means different days in different countries. A future date would win every later merge.
+        if (DateTime.TryParseExact(text, IsoDates, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var parsed))
         {
-            value = DateTime.SpecifyKind(parsed, DateTimeKind.Utc);
+            parsed = DateTime.SpecifyKind(parsed, DateTimeKind.Utc);
+            value = parsed > now ? now : parsed;
             return true;
         }
 
@@ -283,7 +302,7 @@ public static class RatingsCsv
         return "\"" + field.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
     }
 
-    private static IEnumerable<CsvRecord> ReadRecords(string text)
+    private static IEnumerable<CsvRecord> ReadRecords(string text, char separator)
     {
         var fields = new List<string>();
         var field = new StringBuilder();
@@ -320,17 +339,21 @@ public static class RatingsCsv
                 continue;
             }
 
+            if (c == separator)
+            {
+                fields.Add(field.ToString());
+                field.Clear();
+                continue;
+            }
+
             switch (c)
             {
                 case '"':
                     inQuotes = true;
                     break;
-                case ',':
-                    fields.Add(field.ToString());
-                    field.Clear();
+                case '\r' when i + 1 < text.Length && text[i + 1] == '\n':
                     break;
                 case '\r':
-                    break;
                 case '\n':
                     fields.Add(field.ToString());
                     field.Clear();
@@ -345,12 +368,12 @@ public static class RatingsCsv
             }
         }
 
-        if (field.Length > 0 || fields.Count > 0)
+        if (field.Length > 0 || fields.Count > 0 || inQuotes)
         {
             fields.Add(field.ToString());
-            yield return new CsvRecord(recordLine, fields);
+            yield return new CsvRecord(recordLine, fields, inQuotes);
         }
     }
 
-    private sealed record CsvRecord(int Line, List<string> Fields);
+    private sealed record CsvRecord(int Line, List<string> Fields, bool Unclosed = false);
 }

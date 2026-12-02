@@ -232,7 +232,7 @@ public sealed class RatingsService
     public CsvImportResult ImportCsv(User user, string csv)
     {
         ArgumentNullException.ThrowIfNull(user);
-        var parsed = RatingsCsv.Parse(csv);
+        var parsed = RatingsCsv.Parse(csv, _clock.GetUtcNow().UtcDateTime);
         var matcher = new Lazy<ItemMatcher>(() => new ItemMatcher(_library.GetItems(user, MatchableKinds)));
         var now = _clock.GetUtcNow().UtcDateTime;
         var matched = new List<RatingEntry>();
