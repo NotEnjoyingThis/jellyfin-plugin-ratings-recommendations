@@ -122,6 +122,9 @@ public sealed class SuggestionsOverrideFilter : IAsyncResultFilter
             return SuggestionsOverride.ReorderCategories(categories, ids => _presenter.ReorderByTaste(user, ids));
         }
 
+        // Jellyfin answered with a type the override does not know: switch off instead of guessing (docs/REVIEW.md OVR-4).
+        _logger.LogWarning("Ratings & Recommendations: Jellyfin answered {Type} for {Target}; the 10.11 suggestions override stays off", value?.GetType().Name, target);
+        _hooks.Set(SuggestionsOverride.HookName, HookState.Unavailable, "Jellyfin answered with an unexpected type: the override stays off.");
         return null;
     }
 }

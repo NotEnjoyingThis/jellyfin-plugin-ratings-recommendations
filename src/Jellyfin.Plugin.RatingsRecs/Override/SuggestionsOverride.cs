@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using MediaBrowser.Model.Dto;
+using MediaBrowser.Model.Querying;
 
 namespace Jellyfin.Plugin.RatingsRecs.Override;
 
@@ -67,6 +68,28 @@ public static class SuggestionsOverride
     }
 
     /// <summary>
+    /// Checks that a Jellyfin action still has the shape the override relies on: its return type and, for
+    /// <c>/Items/Suggestions</c>, the query parameters it reads (docs/REVIEW.md OVR-4).
+    /// </summary>
+    /// <param name="target">The target matched by name.</param>
+    /// <param name="returnType">The action's declared return type.</param>
+    /// <param name="parameterNames">The action's parameter names.</param>
+    /// <returns><c>true</c> if the override can work on it.</returns>
+    public static bool Supports(OverrideTarget target, Type returnType, IEnumerable<string?> parameterNames)
+    {
+        ArgumentNullException.ThrowIfNull(returnType);
+        ArgumentNullException.ThrowIfNull(parameterNames);
+        var names = parameterNames.Where(n => n is not null).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return target switch
+        {
+            OverrideTarget.Suggestions => Returns(returnType, typeof(QueryResult<BaseItemDto>))
+                && names.Contains("type") && names.Contains("startIndex") && names.Contains("limit"),
+            OverrideTarget.MovieRecommendations => Returns(returnType, typeof(IEnumerable<RecommendationDto>)),
+            _ => false,
+        };
+    }
+
+    /// <summary>
     /// Reorders every category of <c>/Movies/Recommendations</c> by taste and drops the empty ones. Nothing is changed
     /// unless every category could be reordered: on failure Jellyfin's original answer goes out intact (docs/REVIEW.md OVR-3).
     /// </summary>
@@ -99,6 +122,9 @@ public static class SuggestionsOverride
 
         return list.Where(c => c.Items is { Count: > 0 }).ToList();
     }
+
+    private static bool Returns(Type type, Type expected)
+        => type == expected || (type.IsGenericType && type.GetGenericArguments().Any(a => Returns(a, expected)));
 
     private static List<string> Values(IEnumerable<string?> raw) => raw
         .SelectMany(t => (t ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))

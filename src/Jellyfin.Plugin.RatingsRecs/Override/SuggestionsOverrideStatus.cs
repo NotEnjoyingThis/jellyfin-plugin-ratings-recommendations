@@ -81,8 +81,9 @@ public sealed class SuggestionsOverrideStatus : IHostedService
         {
             var targets = _actions.ActionDescriptors.Items
                 .OfType<ControllerActionDescriptor>()
-                .Select(d => SuggestionsOverride.Match(d.ControllerName, d.ActionName))
-                .Where(t => t != OverrideTarget.None)
+                .Select(d => (Descriptor: d, Target: SuggestionsOverride.Match(d.ControllerName, d.ActionName)))
+                .Where(m => m.Target != OverrideTarget.None && SuggestionsOverride.Supports(m.Target, m.Descriptor.MethodInfo.ReturnType, m.Descriptor.Parameters.Select(p => p.Name)))
+                .Select(m => m.Target)
                 .ToHashSet();
             if (targets.Contains(OverrideTarget.Suggestions) && targets.Contains(OverrideTarget.MovieRecommendations))
             {
