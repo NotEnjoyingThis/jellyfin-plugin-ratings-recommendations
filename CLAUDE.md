@@ -76,9 +76,10 @@ scripts/                           release.mjs (+ tests: node --test scripts/rel
 - `manifest.json` is only modified by the release pipeline; jf12 entry always before jf10.11 for the same version.
 
 ## Current status
-- **v1.0.1 released** (2026-12-02; v1.0.0 on 2026-11-11): GitHub Release + `manifest.json` updated by the workflow.
-  M6 acceptance done: install from the catalog and the 1.0.0 → 1.0.1 update passed on clean servers (`clean-10.11` :8821,
-  `clean-12` :8822). Review fixes (docs/REVIEW.md, git-excluded) are in 1.0.1.
+- **v1.0.2 released** (2026-12-02; v1.0.1 the same day, v1.0.0 on 2026-11-11): GitHub Release + `manifest.json`
+  updated by the workflow. Install from the catalog and the updates 1.0.0 → 1.0.1 → 1.0.2 passed on clean servers
+  (`clean-10.11` :8821, `clean-12` :8822). First review fixes (docs/REVIEW.md) are in 1.0.1, second review fixes
+  (docs/REVIEW-2.md) in 1.0.2; both review files stay out of git.
   New releases: CONTRIBUTING → Releases (CHANGELOG section, push `main`, tag). Push and tag only when the user asks.
   Releases are immutable (a tag can never be reused: fix with the next patch); "Protect main" ruleset blocks force push
   and deletion; workflows default to read-only tokens.
