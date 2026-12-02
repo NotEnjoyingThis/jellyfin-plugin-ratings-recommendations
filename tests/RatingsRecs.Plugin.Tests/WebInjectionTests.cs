@@ -38,7 +38,9 @@ public class WebInjectionTests
     [Fact]
     public void Transform_NeverThrows_AndReturnsContent()
     {
-        Assert.Equal(string.Empty, IndexTransformation.Transform(null!));
+        // docs/REVIEW.md HOOK-2: no content means "leave the file alone" (null), never an empty page.
+        Assert.Null(IndexTransformation.Transform(null!));
+        Assert.Null(IndexTransformation.Transform(new TransformPayload()));
         Assert.Contains("ratings.js", IndexTransformation.Transform(new TransformPayload { Contents = Page }), StringComparison.Ordinal);
     }
 

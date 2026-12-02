@@ -24,10 +24,16 @@ public static class IndexTransformation
     /// with a <c>contents</c> property, returns the new content.
     /// </summary>
     /// <param name="payload">The payload with the file content.</param>
-    /// <returns>The transformed content.</returns>
-    public static string Transform(TransformPayload payload)
+    /// <returns>The transformed content, or <c>null</c> (file left unchanged) when the payload has no content.</returns>
+    public static string? Transform(TransformPayload payload)
     {
-        var contents = payload?.Contents ?? string.Empty;
+        // File Transformation 3.x writes back whatever is returned: "" would serve an empty page to everyone, null
+        // leaves the file alone (docs/REVIEW.md HOOK-2). Contents is never null with 2.5.11, where null is unsafe.
+        if (payload?.Contents is not { } contents)
+        {
+            return null;
+        }
+
         try
         {
             if (Plugin.Instance?.Configuration.Enabled == false)
