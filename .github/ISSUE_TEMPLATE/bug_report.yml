@@ -58,7 +58,7 @@ body:
     id: server-log
     attributes:
       label: Server log
-      description: Dashboard → Logs. Lines mentioning RatingsRecs, from server start to the problem.
+      description: Dashboard → Logs. Lines mentioning RatingsRecs, from server start to the problem. This page is public - replace user names, IP addresses, library names and file paths before posting.
       render: text
     validations:
       required: true
@@ -66,5 +66,5 @@ body:
     id: console-log
     attributes:
       label: Browser console log
-      description: F12 → Console. Lines starting with [RatingsRecs] and any red errors.
+      description: F12 → Console. Lines starting with [RatingsRecs] and any red errors. Replace server addresses and user names before posting.
       render: text
