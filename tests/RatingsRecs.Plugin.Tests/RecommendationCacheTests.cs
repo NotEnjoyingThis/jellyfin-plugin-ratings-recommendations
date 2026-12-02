@@ -33,7 +33,7 @@ public sealed class RecommendationCacheTests : IDisposable
         var users = new Users([kept, deleted]);
         var library = new ListLibrary([new Movie { Id = Guid.NewGuid(), Name = "Film", Genres = ["Drama"] }]);
         var store = new RatingStore(_dir.Path, NullLogger<RatingStore>.Instance, TimeProvider.System);
-        var service = new RecommendationService(users, store, new LibrarySnapshotBuilder(library, new NullUserData()), new FixedConfig(), TimeProvider.System, NullLogger<RecommendationService>.Instance);
+        var service = new RecommendationService(users, store, new LibrarySnapshotBuilder(library, new NullUserData()), new ProfileItemCache(System.IO.Path.Combine(_dir.Path, "profile-items.json"), NullLogger<ProfileItemCache>.Instance), new FixedConfig(), TimeProvider.System, NullLogger<RecommendationService>.Instance);
 
         await service.ComputeAllAsync(null, CancellationToken.None);
         Assert.NotNull(service.Get(deleted.Id));
@@ -43,6 +43,29 @@ public sealed class RecommendationCacheTests : IDisposable
 
         Assert.Null(service.Get(deleted.Id));
         Assert.NotNull(service.Get(kept.Id));
+    }
+
+    [Fact]
+    public async Task RatingOfADeletedItem_StillShapesTheProfileAfterARestart()
+    {
+        // docs/REVIEW.md ENG-2 / DESIGN 6.4.
+        var user = NewUser("viewer");
+        var gone = new Movie { Id = Guid.NewGuid(), Name = "Gone", Genres = ["Drama"] };
+        var candidate = new Movie { Id = Guid.NewGuid(), Name = "Cand", Genres = ["Drama"] };
+        var other = new Movie { Id = Guid.NewGuid(), Name = "Other", Genres = ["War"] };
+        var items = new List<BaseItem> { gone, candidate, other };
+        var store = new RatingStore(_dir.Path, NullLogger<RatingStore>.Instance, TimeProvider.System);
+        store.SetExplicit(user.Id, gone.Id, "Movie", RatingLevels.Amazing);
+        RecommendationService NewService() => new(new Users([user]), store, new LibrarySnapshotBuilder(new ListLibrary(items), new NullUserData()), new ProfileItemCache(System.IO.Path.Combine(_dir.Path, "profile-items.json"), NullLogger<ProfileItemCache>.Instance), new FixedConfig(), TimeProvider.System, NullLogger<RecommendationService>.Instance);
+
+        await NewService().ComputeAllAsync(null, CancellationToken.None);
+        items.Remove(gone);
+        var afterRestart = NewService();
+        await afterRestart.ComputeAllAsync(null, CancellationToken.None);
+
+        var ranked = afterRestart.Get(user.Id)!.Ranked;
+        Assert.DoesNotContain(ranked, i => i.ItemId == gone.Id);
+        Assert.True(ranked.Single(i => i.ItemId == candidate.Id).RawTaste > 0);
     }
 
     private static User NewUser(string name) => new(name, "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider", "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider");

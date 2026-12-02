@@ -50,6 +50,9 @@ public class ServiceRegistrator : IPluginServiceRegistrator
 
         serviceCollection.AddSingleton<RequestUserResolver>();
         serviceCollection.AddSingleton<LibrarySnapshotBuilder>();
+        serviceCollection.AddSingleton(sp => new ProfileItemCache(
+            Path.Combine(sp.GetRequiredService<IApplicationPaths>().PluginConfigurationsPath, DataFolderName, "profile-items.json"),
+            sp.GetRequiredService<ILogger<ProfileItemCache>>()));
         serviceCollection.AddSingleton<RecommendationService>();
         serviceCollection.AddSingleton<RecomputeScheduler>();
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<RecomputeScheduler>());

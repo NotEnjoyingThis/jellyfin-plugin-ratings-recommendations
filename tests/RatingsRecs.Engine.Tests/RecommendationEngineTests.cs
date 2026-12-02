@@ -179,6 +179,27 @@ public class RecommendationEngineTests
     }
 
     [Fact]
+    public void RatingsOfRemovedItems_StillShapeTheProfile()
+    {
+        // docs/REVIEW.md ENG-2 / DESIGN 6.4: a removed item's rating stays in the profile, the item is never a candidate.
+        var gone = Movie("Gone", ["Drama"], ["Dir D"], collections: ["Saga"]);
+        var loved = Movie("Loved gone", ["Comedy"], ["Dir L"]);
+        var library = new List<MediaItem>
+        {
+            Movie("Cand", ["Drama"], ["Dir D"], collections: ["Saga"]),
+            Movie("Funny", ["Comedy"], ["Dir L"]),
+            Movie("Other", ["War"], ["Dir Z"]),
+        };
+        var ratings = new List<UserRating> { Rate("Gone", -3), Rate("Loved gone", 3) };
+
+        var result = RecommendationEngine.Recommend(new RecommendationRequest { Library = library, ProfileOnly = [gone, loved], Ratings = ratings, UserKey = "u", NowUtc = Now });
+
+        Assert.DoesNotContain(result.Items, i => i.ItemId == Id("Cand"));
+        Assert.DoesNotContain(result.Items, i => i.ItemId == Id("Gone") || i.ItemId == Id("Loved gone"));
+        Assert.True(result.Items.Single(i => i.ItemId == Id("Funny")).RawTaste > 0);
+    }
+
+    [Fact]
     public void ProximityPenalty_HalvesTheTasteOfItemsSharingDirectorWithAHatedItem()
     {
         var library = new List<MediaItem>

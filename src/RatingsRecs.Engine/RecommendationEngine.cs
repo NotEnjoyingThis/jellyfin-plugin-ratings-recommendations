@@ -24,6 +24,8 @@ public static class RecommendationEngine
         var mode = request.Mode;
         var all = request.Library.GroupBy(i => i.Id).Select(g => g.First()).OrderBy(i => i.Id).ToList();
         var byId = all.ToDictionary(i => i.Id);
+        var profileOnly = request.ProfileOnly.Where(i => !byId.ContainsKey(i.Id)).GroupBy(i => i.Id).Select(g => g.First()).ToDictionary(i => i.Id);
+        MediaItem? Known(Guid id) => byId.GetValueOrDefault(id) ?? profileOnly.GetValueOrDefault(id);
 
         // In the per-season modes a series with seasons is represented by its seasons (section 5.7).
         var seasonsBySeries = mode == SeriesRatingMode.Series
@@ -31,13 +33,13 @@ public static class RecommendationEngine
             : all.Where(i => IsSeasonKind(i) && i.ParentId.HasValue)
                 .GroupBy(i => i.ParentId!.Value)
                 .ToDictionary(g => g.Key, g => g.OrderBy(s => s.IndexNumber ?? int.MaxValue).ThenBy(s => s.Id).ToList());
-        bool IsSeason(Guid id) => byId.TryGetValue(id, out var item) && IsSeasonKind(item);
+        bool IsSeason(Guid id) => Known(id) is { } item && IsSeasonKind(item);
         bool IsSplitSeries(Guid id) => seasonsBySeries.ContainsKey(id);
 
         var indexed = mode == SeriesRatingMode.Series
             ? all.Where(i => !IsSeasonKind(i)).ToList()
             : all.Where(i => !IsSplitSeries(i.Id)).ToList();
-        var index = new FeatureIndex(indexed, settings);
+        var index = new FeatureIndex(indexed, settings, mode == SeriesRatingMode.Series ? profileOnly.Values.Where(i => !IsSeasonKind(i)).ToList() : profileOnly.Values.ToList());
 
         var original = Normalize(request.Ratings);
         var effective = EffectiveRatings(original, mode, IsSeason, IsSplitSeries, seasonsBySeries);
@@ -56,7 +58,7 @@ public static class RecommendationEngine
         var rated = original.Select(r => r.ItemId).ToHashSet();
         var seriesWithRatedSeasons = mode == SeriesRatingMode.Series
             ? new HashSet<Guid>()
-            : original.Where(r => IsSeason(r.ItemId)).Select(r => byId[r.ItemId].ParentId).Where(p => p.HasValue).Select(p => p!.Value).ToHashSet();
+            : original.Where(r => IsSeason(r.ItemId)).Select(r => Known(r.ItemId)!.ParentId).Where(p => p.HasValue).Select(p => p!.Value).ToHashSet();
 
         bool Excluded(MediaItem item) => item.Played || rated.Contains(item.Id)
             || (settings.ExcludeHatedCollections && index.Features(item.Id).Any(hatedCollections.Contains));

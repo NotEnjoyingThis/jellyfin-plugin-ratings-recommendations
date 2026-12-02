@@ -11,6 +11,12 @@ public sealed record RecommendationRequest
     /// <summary>Gets the items the user can access (movies, series; seasons in per-season mode).</summary>
     public IReadOnlyList<MediaItem> Library { get; init; } = [];
 
+    /// <summary>
+    /// Gets rated items the user can no longer access (deleted or hidden): they keep shaping the taste profile and the
+    /// exclusions (docs/DESIGN.md 6.4), but are never candidates and do not count in the library IDF.
+    /// </summary>
+    public IReadOnlyList<MediaItem> ProfileOnly { get; init; } = [];
+
     /// <summary>Gets the user's ratings and implicit signals (one per item).</summary>
     public IReadOnlyList<UserRating> Ratings { get; init; } = [];
 

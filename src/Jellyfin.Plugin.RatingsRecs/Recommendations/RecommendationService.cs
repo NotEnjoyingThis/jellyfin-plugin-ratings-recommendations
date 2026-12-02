@@ -25,6 +25,7 @@ public sealed class RecommendationService : IDisposable
     private readonly IUserGateway _users;
     private readonly IRatingStore _store;
     private readonly LibrarySnapshotBuilder _snapshots;
+    private readonly ProfileItemCache _profileItems;
     private readonly IPluginConfigProvider _config;
     private readonly TimeProvider _clock;
     private readonly ILogger<RecommendationService> _logger;
@@ -36,14 +37,16 @@ public sealed class RecommendationService : IDisposable
     /// <param name="users">The user gateway.</param>
     /// <param name="store">The rating store.</param>
     /// <param name="snapshots">The library snapshot builder.</param>
+    /// <param name="profileItems">The features of rated items, kept after they leave the library.</param>
     /// <param name="config">The configuration.</param>
     /// <param name="clock">The clock.</param>
     /// <param name="logger">The logger.</param>
-    public RecommendationService(IUserGateway users, IRatingStore store, LibrarySnapshotBuilder snapshots, IPluginConfigProvider config, TimeProvider clock, ILogger<RecommendationService> logger)
+    public RecommendationService(IUserGateway users, IRatingStore store, LibrarySnapshotBuilder snapshots, ProfileItemCache profileItems, IPluginConfigProvider config, TimeProvider clock, ILogger<RecommendationService> logger)
     {
         _users = users;
         _store = store;
         _snapshots = snapshots;
+        _profileItems = profileItems;
         _config = config;
         _clock = clock;
         _logger = logger;
@@ -135,6 +138,9 @@ public sealed class RecommendationService : IDisposable
             {
                 _cache.TryRemove(id, out _);
             }
+
+            _profileItems.Keep(users.SelectMany(u => _store.GetAll(u.Id)).Select(r => r.ItemId).ToHashSet());
+            _profileItems.Save();
         }
         finally
         {
@@ -153,10 +159,19 @@ public sealed class RecommendationService : IDisposable
         var mode = SeriesModes.Effective(config, _store.GetPreferences(user.Id));
         var settings = EngineSettingsFactory.From(config);
         var snapshot = _snapshots.Build(user, SeriesModes.SeasonsRateable(mode), settings);
-        var signals = SignalBuilder.Build(_store.GetAll(user.Id), snapshot.Facts, config, now);
+        var stored = _store.GetAll(user.Id);
+        var signals = SignalBuilder.Build(stored, snapshot.Facts, config, now);
+        var rated = stored.Select(r => r.ItemId).ToHashSet();
+
+        // Ratings of items the user no longer sees keep their weight in the profile (docs/DESIGN.md 6.4).
+        var visible = snapshot.Items.Select(i => i.Id).ToHashSet();
+        _profileItems.Remember(snapshot.Items.Where(i => rated.Contains(i.Id)));
+        var profileOnly = _profileItems.Get(rated.Where(id => !visible.Contains(id)));
+        _profileItems.Save();
         var request = new RecommendationRequest
         {
             Library = snapshot.Items,
+            ProfileOnly = profileOnly,
             Ratings = signals,
             UserKey = user.Id.ToString("N", CultureInfo.InvariantCulture),
             NowUtc = now,
@@ -166,7 +181,6 @@ public sealed class RecommendationService : IDisposable
 
         var engine = Stopwatch.StartNew();
         var result = RecommendationEngine.Recommend(request);
-        var rated = _store.GetAll(user.Id).Select(r => r.ItemId).ToHashSet();
         var rateThese = RateTheseList.Build(snapshot.Facts, snapshot.Items, mode, rated);
         var context = EngineContext.Create(request);
         engine.Stop();
