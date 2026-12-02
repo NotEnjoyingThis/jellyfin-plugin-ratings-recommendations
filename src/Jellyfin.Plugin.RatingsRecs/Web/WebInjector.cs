@@ -1,7 +1,4 @@
 using System;
-using System.Linq;
-using System.Reflection;
-using System.Runtime.Loader;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -65,6 +62,20 @@ public sealed class WebInjector : BackgroundService
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        // An exception leaving ExecuteAsync stops Jellyfin (10.11: start-up fails; 12: StopHost): never let one out.
+        try
+        {
+            await RunAsync(stoppingToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException)
+        {
+            _logger.LogError(ex, "The File Transformation hook failed and is switched off");
+            _status.Set(HookStatusRegistry.WebInjection, HookState.Failed, "Unexpected error: " + ex.Message + " Add the script manually.");
+        }
+    }
+
+    private async Task RunAsync(CancellationToken stoppingToken)
+    {
         _status.Set(HookStatusRegistry.WebInjection, HookState.Pending, "Waiting for File Transformation.");
 
         // Other plugins may finish loading after us: retry for about a minute.
@@ -96,33 +107,19 @@ public sealed class WebInjector : BackgroundService
 
     private (HookState State, string Message)? TryRegister()
     {
-        try
+        var result = PluginInterop.InvokeWithJson(FileTransformationAssembly, PluginInterfaceType, "RegisterTransformation", BuildPayload());
+        if (result is null)
         {
-            var assembly = AssemblyLoadContext.All
-                .SelectMany(context => context.Assemblies)
-                .FirstOrDefault(a => string.Equals(a.GetName().Name, FileTransformationAssembly, StringComparison.Ordinal));
-            if (assembly is null)
-            {
-                return (HookState.Unavailable, "File Transformation is not installed: install it from the catalog, or add the script manually (see below).");
-            }
-
-            var method = assembly.GetType(PluginInterfaceType)?.GetMethod("RegisterTransformation", BindingFlags.Public | BindingFlags.Static);
-            var parameterType = method?.GetParameters() is { Length: 1 } parameters ? parameters[0].ParameterType : null;
-            var parse = parameterType?.GetMethod("Parse", BindingFlags.Public | BindingFlags.Static, null, [typeof(string)], null);
-            if (method is null || parameterType is null || parse is null)
-            {
-                return (HookState.Failed, "This version of File Transformation is not compatible (RegisterTransformation not found). Add the script manually.");
-            }
-
-            var payload = parse.Invoke(null, [BuildPayload()]);
-            method.Invoke(null, [payload]);
-            _logger.LogInformation("Registered the web client transformation with File Transformation {Version}", assembly.GetName().Version);
+            _logger.LogInformation("Registered the web client transformation with File Transformation");
             return null;
         }
-        catch (Exception ex) when (ex is TargetInvocationException or MemberAccessException or ArgumentException or InvalidOperationException)
+
+        if (result.Value.State == HookState.Unavailable)
         {
-            _logger.LogWarning(ex, "Registering with File Transformation failed");
-            return (HookState.Failed, "File Transformation rejected the registration: " + (ex.InnerException ?? ex).Message);
+            return (HookState.Unavailable, "File Transformation is not installed: install it from the catalog, or add the script manually (see below).");
         }
+
+        _logger.LogWarning("Registering with File Transformation failed: {Message}", result.Value.Message);
+        return (result.Value.State, result.Value.Message + " Add the script manually.");
     }
 }

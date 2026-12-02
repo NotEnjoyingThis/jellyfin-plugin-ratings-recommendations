@@ -1,0 +1,60 @@
+using Jellyfin.Plugin.RatingsRecs.Hooks;
+using Xunit;
+
+namespace RatingsRecs.Plugin.Tests;
+
+// docs/REVIEW.md HOOK-1: an unexpected reflection error must disable the hook, never escape and stop Jellyfin.
+public class PluginInteropTests
+{
+    private static readonly string AssemblyName = typeof(PluginInteropTests).Assembly.GetName().Name!;
+
+    [Fact]
+    public void OverloadedMethod_DisablesTheHookInsteadOfThrowing()
+    {
+        var result = PluginInterop.InvokeWithJson(AssemblyName, typeof(OverloadedInterface).FullName!, nameof(OverloadedInterface.Register), "{}");
+
+        Assert.NotNull(result);
+        Assert.Equal(HookState.Failed, result.Value.State);
+    }
+
+    [Fact]
+    public void SingleMethod_IsCalledWithTheParsedPayload()
+    {
+        var result = PluginInterop.InvokeWithJson(AssemblyName, typeof(SingleInterface).FullName!, nameof(SingleInterface.Register), "{\"id\":1}");
+
+        Assert.Null(result);
+        Assert.Equal("{\"id\":1}", SingleInterface.Last?.Json);
+    }
+
+    [Fact]
+    public void MissingAssembly_IsUnavailable()
+    {
+        Assert.Equal(HookState.Unavailable, PluginInterop.InvokeWithJson("No.Such.Plugin", "X", "Y", "{}")!.Value.State);
+    }
+
+    // Stands in for Newtonsoft's JObject: a parameter type with a static Parse(string).
+    internal sealed class Payload
+    {
+        public string Json { get; private init; } = string.Empty;
+
+        public static Payload Parse(string json) => new() { Json = json };
+    }
+
+    internal static class OverloadedInterface
+    {
+        public static void Register(Payload payload)
+        {
+        }
+
+        public static void Register(string payload)
+        {
+        }
+    }
+
+    internal static class SingleInterface
+    {
+        public static Payload? Last { get; private set; }
+
+        public static void Register(Payload payload) => Last = payload;
+    }
+}

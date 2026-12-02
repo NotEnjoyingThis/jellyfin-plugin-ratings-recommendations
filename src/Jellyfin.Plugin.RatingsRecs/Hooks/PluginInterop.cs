@@ -49,8 +49,9 @@ public static class PluginInterop
             method.Invoke(null, [parse.Invoke(null, [json])]);
             return null;
         }
-        catch (Exception ex) when (ex is TargetInvocationException or MemberAccessException or ArgumentException or InvalidOperationException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
+            // Any reflection error (overloads, missing types, broken assemblies) must only switch the hook off.
             return (HookState.Failed, assemblyName + " rejected the registration: " + (ex.InnerException ?? ex).Message);
         }
     }

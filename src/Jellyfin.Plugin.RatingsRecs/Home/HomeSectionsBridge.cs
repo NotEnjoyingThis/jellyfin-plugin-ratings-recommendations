@@ -6,6 +6,7 @@ using Jellyfin.Plugin.RatingsRecs.Configuration;
 using Jellyfin.Plugin.RatingsRecs.Hooks;
 using MediaBrowser.Controller.Configuration;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.RatingsRecs.Home;
 
@@ -35,6 +36,7 @@ public sealed class HomeSectionsBridge : BackgroundService
     private readonly HookStatusRegistry _status;
     private readonly IPluginConfigProvider _config;
     private readonly IServerConfigurationManager _serverConfig;
+    private readonly ILogger<HomeSectionsBridge> _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="HomeSectionsBridge"/> class.
@@ -42,11 +44,13 @@ public sealed class HomeSectionsBridge : BackgroundService
     /// <param name="status">The hook registry.</param>
     /// <param name="config">The configuration.</param>
     /// <param name="serverConfig">The server configuration (UI language of the section titles).</param>
-    public HomeSectionsBridge(HookStatusRegistry status, IPluginConfigProvider config, IServerConfigurationManager serverConfig)
+    /// <param name="logger">The logger.</param>
+    public HomeSectionsBridge(HookStatusRegistry status, IPluginConfigProvider config, IServerConfigurationManager serverConfig, ILogger<HomeSectionsBridge> logger)
     {
         _status = status;
         _config = config;
         _serverConfig = serverConfig;
+        _logger = logger;
     }
 
     /// <summary>
@@ -82,6 +86,26 @@ public sealed class HomeSectionsBridge : BackgroundService
 
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        // An exception leaving ExecuteAsync stops Jellyfin (10.11: start-up fails; 12: StopHost): never let one out.
+        try
+        {
+            await RunAsync(stoppingToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException)
+        {
+            _logger.LogError(ex, "Registering with Home Screen Sections / Plugin Pages failed; the hooks are switched off");
+            foreach (var hook in new[] { HomeScreenSectionsHook, PluginPagesHook })
+            {
+                if (_status.Get(hook)?.State is not (HookState.Active or HookState.Disabled))
+                {
+                    _status.Set(hook, HookState.Failed, "Unexpected error: " + ex.Message + " The web script takes over.");
+                }
+            }
+        }
+    }
+
+    private async Task RunAsync(CancellationToken stoppingToken)
     {
         _status.Set(PluginPagesHook, HookState.Pending, "Waiting for Plugin Pages.");
         _status.Set(HomeScreenSectionsHook, HookState.Pending, "Waiting for Home Screen Sections.");
