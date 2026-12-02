@@ -57,6 +57,35 @@ public sealed class RatingStoreTests : IDisposable
         Assert.ThrowsAny<IOException>(() => store.SetExplicit(_user, _item, "Movie", RatingLevels.Good));
     }
 
+    // docs/REVIEW.md FILE-4: invalid entries are skipped, and a corrupt file is handled once even when read in parallel.
+    [Fact]
+    public void InvalidEntries_AreSkipped()
+    {
+        Directory.CreateDirectory(_dir.Path);
+        var valid = Guid.NewGuid();
+        File.WriteAllText(UserFile(_user), "{\"schemaVersion\":1,\"ratings\":[null,"
+            + "{\"itemId\":\"" + valid + "\",\"itemType\":\"Movie\",\"value\":3,\"source\":\"explicit\"},"
+            + "{\"itemId\":\"00000000-0000-0000-0000-000000000000\",\"itemType\":\"Movie\",\"value\":3,\"source\":\"explicit\"},"
+            + "{\"itemId\":\"" + Guid.NewGuid() + "\",\"itemType\":\"Movie\",\"value\":42,\"source\":\"explicit\"},"
+            + "{\"itemId\":\"" + Guid.NewGuid() + "\",\"itemType\":null,\"value\":1,\"source\":\"bogus\"}]}");
+
+        var all = NewStore().GetAll(_user);
+
+        Assert.Equal(valid, Assert.Single(all).ItemId);
+    }
+
+    [Fact]
+    public async Task CorruptFile_ReadInParallel_IsQuarantinedOnce()
+    {
+        Directory.CreateDirectory(_dir.Path);
+        await File.WriteAllTextAsync(UserFile(_user), "{ not json");
+        var store = NewStore();
+
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => store.GetAll(_user))));
+
+        Assert.Single(Directory.GetFiles(_dir.Path, "*.corrupt-*"));
+    }
+
     [Fact]
     public void Get_Unrated_ReturnsNull()
     {

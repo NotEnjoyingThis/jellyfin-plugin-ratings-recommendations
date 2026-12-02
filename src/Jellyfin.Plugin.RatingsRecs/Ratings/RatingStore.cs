@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.RatingsRecs.Ratings;
@@ -31,7 +32,8 @@ public sealed class RatingStore : IRatingStore
     private readonly string _directory;
     private readonly ILogger<RatingStore> _logger;
     private readonly TimeProvider _clock;
-    private readonly ConcurrentDictionary<Guid, UserRatings> _users = new();
+    // Lazy: GetOrAdd may run the factory in parallel, and reading a corrupt file moves it aside (docs/REVIEW.md FILE-4).
+    private readonly ConcurrentDictionary<Guid, Lazy<UserRatings>> _users = new();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RatingStore"/> class.
@@ -324,7 +326,17 @@ public sealed class RatingStore : IRatingStore
 
     private UserRatings Load(Guid userId)
     {
-        return _users.GetOrAdd(userId, ReadFromDisk);
+        var lazy = _users.GetOrAdd(userId, id => new Lazy<UserRatings>(() => ReadFromDisk(id), LazyThreadSafetyMode.ExecutionAndPublication));
+        try
+        {
+            return lazy.Value;
+        }
+        catch
+        {
+            // A Lazy keeps its exception: drop it so the next request reads the file again.
+            _users.TryRemove(new KeyValuePair<Guid, Lazy<UserRatings>>(userId, lazy));
+            throw;
+        }
     }
 
     private UserRatings ReadFromDisk(Guid userId)
@@ -376,6 +388,13 @@ public sealed class RatingStore : IRatingStore
             user.Preferences = file.Preferences ?? new UserPreferences();
             foreach (var entry in file.Ratings ?? new List<RatingEntry>())
             {
+                // A hand-edited file may hold nulls or invalid values: skip them instead of failing every request.
+                if (entry is null || entry.ItemId == Guid.Empty || string.IsNullOrEmpty(entry.ItemType) || !RatingLevels.IsValid(entry.Value) || !IsKnownSource(entry.Source))
+                {
+                    _logger.LogWarning("Skipped an invalid entry in rating file {Path}", path);
+                    continue;
+                }
+
                 user.Ratings[entry.ItemId] = entry with
                 {
                     CreatedUtc = DateTime.SpecifyKind(entry.CreatedUtc, DateTimeKind.Utc),
