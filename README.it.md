@@ -18,6 +18,8 @@ Tutto viene calcolato sul tuo server.
 - Selettore a 4 livelli nel client web al posto del cuore, nella pagina del media: è l'unico punto in cui si aggiunge,
   cambia o toglie un voto. Le locandine mostrano un piccolo badge di sola lettura sui media votati, nulla sugli altri.
 - Voti rispecchiati sui campi nativi di Jellyfin `Likes`, `Rating` e Preferiti: non si perdono disinstallando il plugin.
+  Il voto sostituisce il `Rating` nativo, e toglierlo azzera quel campo anche se era impostato prima del plugin; un
+  Preferito acceso da Fantastico si spegne con lui, uno che c'era già resta.
 - Consigli personali basati sui contenuti (generi, registi, attori, sceneggiatori, tag, studi, decenni, saghe),
   con spiegazioni come "Perché hai amato *X*".
 - Righe in home "Consigliati per te" e "Già visti, da valutare" (con Home Screen Sections, oppure aggiunte dallo script del plugin),

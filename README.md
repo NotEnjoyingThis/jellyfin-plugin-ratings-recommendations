@@ -16,7 +16,9 @@ and get recommendations built from what you liked *and* what you disliked. Every
 
 - 4-level thumbs selector in the web client instead of the heart, on the item page: the only place where a rating is
   given, changed or removed. Cards show a small read-only badge on the items you rated, and nothing on the others.
-- Ratings mirrored onto Jellyfin's own `Likes`, `Rating` and Favourite fields, so they survive an uninstall.
+- Ratings mirrored onto Jellyfin's own `Likes`, `Rating` and Favourite fields, so they survive an uninstall. A rating
+  replaces the native `Rating`, and removing it clears that field even if it was set before the plugin; a Favourite
+  turned on by Amazing goes away with it, one you had before stays.
 - Personal, content-based recommendations (genres, directors, actors, writers, tags, studios, decades, collections),
   with explanations such as "Because you loved *X*".
 - "Recommended for you" and "Watched, to rate" home rows (via Home Screen Sections, or added by the plugin script),
