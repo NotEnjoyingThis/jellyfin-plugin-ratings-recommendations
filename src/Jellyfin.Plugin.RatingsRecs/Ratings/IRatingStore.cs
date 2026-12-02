@@ -68,6 +68,14 @@ public interface IRatingStore
     RatingEntry? Remove(Guid userId, Guid itemId);
 
     /// <summary>
+    /// Forgets that the plugin turned the Favourite on for an explicit rating (the user changed the heart elsewhere).
+    /// </summary>
+    /// <param name="userId">The user.</param>
+    /// <param name="itemId">The item.</param>
+    /// <returns><c>true</c> if the flag was set and is now cleared.</returns>
+    bool ClearFavoriteByPlugin(Guid userId, Guid itemId);
+
+    /// <summary>
     /// Removes the rating of an item only if it is implicit.
     /// </summary>
     /// <param name="userId">The user.</param>

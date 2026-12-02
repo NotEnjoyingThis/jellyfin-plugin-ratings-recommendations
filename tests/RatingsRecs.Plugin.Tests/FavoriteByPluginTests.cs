@@ -70,6 +70,25 @@ public sealed class FavoriteByPluginTests : IDisposable
         Assert.True(_userData.Data.IsFavorite);
     }
 
+    // docs/REVIEW-2.md B-1: once the user took the heart away in another app, a heart put back is the user's own.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void HeartTakenAwayAndPutBackElsewhere_StaysWhenTheAmazingIsLowered(bool ruleEnabled)
+    {
+        _service.Set(_user, _movie.Id, RatingLevels.Amazing, out _);
+
+        _userData.Data.IsFavorite = false;
+        ImplicitFavoriteRule.Apply(_store, _user.Id, _movie.Id, "Movie", isFavorite: false, enabled: ruleEnabled);
+        _userData.Data.IsFavorite = true;
+        ImplicitFavoriteRule.Apply(_store, _user.Id, _movie.Id, "Movie", isFavorite: true, enabled: ruleEnabled);
+
+        _service.Set(_user, _movie.Id, RatingLevels.Good, out _);
+
+        Assert.True(_userData.Data.IsFavorite);
+        Assert.Equal(RatingLevels.Good, _store.Get(_user.Id, _movie.Id)!.Value);
+    }
+
     [Fact]
     public void TheFlagSurvivesAReload()
     {

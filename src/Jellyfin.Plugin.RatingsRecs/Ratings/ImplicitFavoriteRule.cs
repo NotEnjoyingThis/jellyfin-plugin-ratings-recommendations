@@ -23,6 +23,13 @@ public static class ImplicitFavoriteRule
         ArgumentNullException.ThrowIfNull(store);
         var existing = store.Get(userId, itemId);
 
+        // The heart a +3 turned on was taken away in another client: a heart put back later is the user's own, and
+        // lowering the +3 must not turn it off (docs/REVIEW-2.md B-1).
+        if (!isFavorite && existing is { IsExplicit: true, FavoriteByPlugin: true })
+        {
+            return store.ClearFavoriteByPlugin(userId, itemId);
+        }
+
         // Switched off: no new implicit ratings, but a heart taken away still removes the one it made (docs/REVIEW.md UDS-5).
         if (!enabled)
         {

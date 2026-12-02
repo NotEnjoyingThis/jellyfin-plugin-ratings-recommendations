@@ -194,6 +194,28 @@ public sealed class RatingStore : IRatingStore
     }
 
     /// <inheritdoc />
+    public bool ClearFavoriteByPlugin(Guid userId, Guid itemId)
+    {
+        var user = Load(userId);
+        var gate = user.Gate;
+        lock (gate)
+        {
+            if (!user.Ratings.TryGetValue(itemId, out var existing) || !existing.FavoriteByPlugin)
+            {
+                return false;
+            }
+
+            EnsureWritable(user);
+            var undo = user.Snapshot();
+            user.Ratings[itemId] = existing with { FavoriteByPlugin = false };
+            Save(userId, user, undo);
+        }
+
+        // Nothing the engine reads changed: no RatingsChanged, no recomputation.
+        return true;
+    }
+
+    /// <inheritdoc />
     public bool RemoveImplicit(Guid userId, Guid itemId)
     {
         var user = Load(userId);
