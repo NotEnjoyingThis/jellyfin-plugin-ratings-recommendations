@@ -1,3 +1,5 @@
+using System;
+using System.Security.Claims;
 using System.Text.Json;
 using Jellyfin.Plugin.RatingsRecs.Home;
 using Jellyfin.Plugin.RatingsRecs.Web;
@@ -49,6 +51,23 @@ public class HomeSectionsTests
         Assert.Equal(typeof(HomeSectionResults).FullName, root.GetProperty("resultsClass").GetString());
         Assert.Equal("GetRecommended", root.GetProperty("resultsMethod").GetString());
         Assert.False(root.TryGetProperty("route", out _));
+    }
+
+    // docs/REVIEW.md API-2: Home Screen Sections before 3.0.3.0 passes the userId of the query without checking it.
+    [Theory]
+    [InlineData("self", "User", true)]
+    [InlineData("other", "User", false)]
+    [InlineData("other", "Administrator", true)]
+    [InlineData("none", "User", false)]
+    public void Sections_OnlyServeTheCallerOrAnAdministrator(string target, string role, bool allowed)
+    {
+        var caller = Guid.NewGuid();
+        var requested = target == "self" ? caller : Guid.NewGuid();
+        var principal = target == "none"
+            ? null
+            : new ClaimsPrincipal(new ClaimsIdentity([new Claim("Jellyfin-UserId", caller.ToString("N")), new Claim(ClaimTypes.Role, role)], "Custom"));
+
+        Assert.Equal(allowed, HomeSectionResults.CallerMayRead(principal, requested));
     }
 
     [Fact]

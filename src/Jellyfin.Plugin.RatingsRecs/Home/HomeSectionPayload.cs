@@ -8,7 +8,7 @@ namespace Jellyfin.Plugin.RatingsRecs.Home;
 public sealed class HomeSectionPayload
 {
     /// <summary>
-    /// Gets or sets the user (always the authenticated user, checked by Home Screen Sections).
+    /// Gets or sets the user (taken from the query by Home Screen Sections, checked against the caller only since 3.0.3.0).
     /// </summary>
     public Guid UserId { get; set; }
 
