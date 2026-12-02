@@ -7,6 +7,7 @@ using Jellyfin.Plugin.RatingsRecs.Api;
 using Jellyfin.Plugin.RatingsRecs.Configuration;
 using Jellyfin.Plugin.RatingsRecs.Hooks;
 using Jellyfin.Plugin.RatingsRecs.Recommendations;
+using MediaBrowser.Controller.Dto;
 using MediaBrowser.Model.Dto;
 using MediaBrowser.Model.Querying;
 using Microsoft.AspNetCore.Http;
@@ -111,7 +112,8 @@ public sealed class SuggestionsOverrideFilter : IAsyncResultFilter
 
             var startIndex = Math.Max(0, QueryInt(context.Request, "startIndex") ?? 0);
             var limit = QueryInt(context.Request, "limit") ?? 20;
-            var response = _presenter.Recommendations(user, limit, startIndex, kind);
+            // All fields, like Jellyfin's own answer: the endpoint has no "fields" parameter (docs/REVIEW.md OVR-2).
+            var response = _presenter.Recommendations(user, limit, startIndex, kind, new DtoOptions());
             return response.Status == "Computing"
                 ? null
                 : new QueryResult<BaseItemDto>(startIndex, response.TotalRecordCount, response.Items);

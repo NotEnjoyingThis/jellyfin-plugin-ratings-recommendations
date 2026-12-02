@@ -58,8 +58,9 @@ public sealed class RecommendationPresenter
     /// <param name="limit">The page size.</param>
     /// <param name="startIndex">The first index.</param>
     /// <param name="type">"Movie", "Series" or <c>null</c> for both.</param>
+    /// <param name="dtoOptions">The DTO fields; <c>null</c> for the plugin's own short set.</param>
     /// <returns>The response.</returns>
-    public RecommendationsResponse Recommendations(User user, int limit, int startIndex, string? type)
+    public RecommendationsResponse Recommendations(User user, int limit, int startIndex, string? type, DtoOptions? dtoOptions = null)
     {
         ArgumentNullException.ThrowIfNull(user);
         var cached = _service.Get(user.Id);
@@ -93,7 +94,7 @@ public sealed class RecommendationPresenter
 
         return new RecommendationsResponse
         {
-            Items = ToDtos(user, page.Select(p => p.Item).ToList()),
+            Items = ToDtos(user, page.Select(p => p.Item).ToList(), dtoOptions),
             Explanations = page.Select(p => p.Explanation).ToList(),
             TotalRecordCount = eligible.Count,
             StartIndex = startIndex,
@@ -319,14 +320,14 @@ public sealed class RecommendationPresenter
         return _userData.Get(user, item)?.Played == true ? null : item;
     }
 
-    private IReadOnlyList<MediaBrowser.Model.Dto.BaseItemDto> ToDtos(User user, IReadOnlyList<BaseItem> items)
+    private IReadOnlyList<MediaBrowser.Model.Dto.BaseItemDto> ToDtos(User user, IReadOnlyList<BaseItem> items, DtoOptions? dtoOptions = null)
     {
         if (items.Count == 0)
         {
             return [];
         }
 
-        var options = new DtoOptions
+        var options = dtoOptions ?? new DtoOptions
         {
             Fields = [ItemFields.PrimaryImageAspectRatio, ItemFields.Genres, ItemFields.Overview],
             EnableImages = true,
