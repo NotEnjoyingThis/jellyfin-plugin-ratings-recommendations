@@ -122,8 +122,8 @@ public sealed class RatingStoreTests : IDisposable
             store.SetExplicit(_user, Guid.NewGuid(), "Movie", RatingLevels.Good);
         }
 
-        var files = Directory.GetFiles(_dir.Path).Select(Path.GetFileName).ToList();
-        Assert.Equal(new[] { _user.ToString("D") + ".json" }, files);
+        var files = Directory.GetFiles(_dir.Path).Select(Path.GetFileName).Order().ToList();
+        Assert.Equal(new[] { _user.ToString("D") + ".json", _user.ToString("D") + ".json.bak" }, files);
     }
 
     [Fact]
@@ -226,6 +226,21 @@ public sealed class RatingStoreTests : IDisposable
 
         Assert.Single(Directory.GetFiles(_dir.Path, "*.corrupt-*"));
         Assert.NotNull(NewStore().Get(_user, _item));
+    }
+
+    // docs/REVIEW.md FILE-1: a file emptied by a crash must not lose the ratings saved before.
+    [Fact]
+    public void EmptiedFile_IsRestoredFromTheBackup()
+    {
+        var store = NewStore();
+        store.SetExplicit(_user, _item, "Movie", RatingLevels.Good);
+        store.SetExplicit(_user, Guid.NewGuid(), "Movie", RatingLevels.Hate);
+        File.WriteAllText(UserFile(_user), string.Empty);
+
+        var reloaded = NewStore();
+
+        Assert.Equal(RatingLevels.Good, reloaded.Get(_user, _item)!.Value);
+        Assert.Single(Directory.GetFiles(_dir.Path, "*.corrupt-*"));
     }
 
     // docs/REVIEW.md FILE-3: a failed save must leave memory as it was (a directory in place of the file makes it fail).

@@ -12,7 +12,8 @@ namespace Jellyfin.Plugin.RatingsRecs.Ratings;
 
 /// <summary>
 /// JSON-file rating store: one file per user (<c>&lt;userId&gt;.json</c>), atomic writes
-/// (temporary file + rename) and one lock per user. Files are cached in memory after the first read.
+/// (flushed temporary file + rename, previous file kept as <c>.bak</c> and used if the main one is unreadable)
+/// and one lock per user. Files are cached in memory after the first read.
 /// </summary>
 public sealed class RatingStore : IRatingStore
 {
@@ -315,6 +316,8 @@ public sealed class RatingStore : IRatingStore
         }
     }
 
+    private static string BackupPath(string path) => path + ".bak";
+
     private string FilePath(Guid userId) => Path.Combine(_directory, userId.ToString("D", CultureInfo.InvariantCulture) + ".json");
 
     private UserRatings Load(Guid userId)
@@ -324,13 +327,35 @@ public sealed class RatingStore : IRatingStore
 
     private UserRatings ReadFromDisk(Guid userId)
     {
-        var user = new UserRatings();
         var path = FilePath(userId);
         if (!File.Exists(path))
+        {
+            return new UserRatings();
+        }
+
+        var user = TryRead(path);
+        if (user is not null)
         {
             return user;
         }
 
+        var aside = path + ".corrupt-" + _clock.GetUtcNow().ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
+        File.Move(path, aside, true);
+        var backup = BackupPath(path);
+        user = File.Exists(backup) ? TryRead(backup) : null;
+        if (user is not null)
+        {
+            _logger.LogWarning("Rating file {Path} is unreadable; moved to {Aside} and restored {Count} ratings from {Backup}", path, aside, user.Ratings.Count, backup);
+            return user;
+        }
+
+        _logger.LogError("Rating file {Path} is unreadable and has no usable backup; moved to {Aside} and starting empty for this user", path, aside);
+        return new UserRatings();
+    }
+
+    private UserRatings? TryRead(string path)
+    {
+        var user = new UserRatings();
         try
         {
             var file = JsonSerializer.Deserialize<RatingFile>(File.ReadAllText(path), JsonOptions)
@@ -358,10 +383,8 @@ public sealed class RatingStore : IRatingStore
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
-            var aside = path + ".corrupt-" + _clock.GetUtcNow().ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
-            _logger.LogError(ex, "Rating file {Path} is unreadable; moved to {Aside} and starting empty for this user", path, aside);
-            File.Move(path, aside, true);
-            user.Ratings.Clear();
+            _logger.LogError(ex, "Rating file {Path} is unreadable", path);
+            return null;
         }
 
         return user;
@@ -381,7 +404,18 @@ public sealed class RatingStore : IRatingStore
 
         try
         {
-            File.WriteAllText(temp, JsonSerializer.Serialize(file, JsonOptions));
+            // Data on disk before the rename, so a crash leaves the old file or the new one, never an empty one.
+            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))
+            {
+                JsonSerializer.Serialize(stream, file, JsonOptions);
+                stream.Flush(true);
+            }
+
+            if (File.Exists(path))
+            {
+                File.Copy(path, BackupPath(path), true);
+            }
+
             File.Move(temp, path, true);
         }
         catch
