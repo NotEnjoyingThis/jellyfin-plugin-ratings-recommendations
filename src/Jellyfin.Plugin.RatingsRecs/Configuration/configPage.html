@@ -459,10 +459,14 @@
                             config.OverrideSuggestions = q('#rrOverrideSuggestions').checked;
                         }
                         config.SeriesAverageSeasonWeight = readNumber('#rrAverageSeasonWeight', config.SeriesAverageSeasonWeight);
-                        ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
+                        return ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
                             Dashboard.processPluginConfigurationUpdateResult(result);
                             return ApiClient.getJSON(ApiClient.getUrl('RatingsRecs/Status')).then(renderStatus);
                         });
+                    }).catch(function (err) {
+                        // Never leave the spinner on: say the settings were not saved (docs/REVIEW.md QUAL-11).
+                        Dashboard.hideLoadingMsg();
+                        Dashboard.alert(t('result.error', (err && err.status) || ''));
                     });
                     return false;
                 });
