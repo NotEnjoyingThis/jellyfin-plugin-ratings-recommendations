@@ -65,13 +65,18 @@ Status messages on the settings page come from the server log and stay in Englis
 
 1. On `main`: rename `## [Unreleased]` in `CHANGELOG.md` to `## [X.Y.Z] - YYYY-MM-DD` (and start a new empty
    `Unreleased`); for the first release also remove the "in development" note at the top of both READMEs. Commit and push.
-2. Push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+2. Push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`. One tag at a time: wait for its Release workflow to finish
+   before pushing the next one (a queued run is cancelled by a newer one), and do not push to `main` meanwhile.
 
 `.github/workflows/release.yml` then checks that the tag is on `main` and that the CHANGELOG section exists, runs the
 tests, builds both zips (version `X.Y.Z.0`, reproducible), publishes the GitHub Release with the zips and their
 `.sha256` files, adds the two new entries on top of `manifest.json` (Jellyfin 12 first) with a bot commit on `main`,
 and finally downloads the zips again to check their MD5 against the manifest. Never edit `manifest.json` by hand.
 The workflow needs permission to push to `main` (allow GitHub Actions in the branch protection rules, if any).
+
+If the workflow fails after the Release was published (for example the manifest push was rejected), delete the
+Release but keep the tag, then re-run the workflow: `gh release delete vX.Y.Z --yes` and "Re-run all jobs". The new
+run fetches `main` again and builds the same zips.
 
 After a release, check it like a new user would on two clean servers (ports 8821 and 8822, separate data folders):
 

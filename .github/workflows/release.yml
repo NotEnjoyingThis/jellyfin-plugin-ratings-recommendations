@@ -116,7 +116,12 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add manifest.json
           git commit -m "chore: add $GITHUB_REF_NAME to manifest.json"
-          git push origin main
+          # A push to main during the release must not leave a Release without manifest entries.
+          for attempt in 1 2 3; do
+            git push origin main && exit 0
+            git pull --rebase origin main
+          done
+          exit 1
 
       - name: Verify the published zips against the manifest
         env:
