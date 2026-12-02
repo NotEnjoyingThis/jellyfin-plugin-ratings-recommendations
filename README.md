@@ -114,6 +114,8 @@ Limits:
   being left out, because Jellyfin would add them back in arbitrary positions.
 - Jellyfin's movie recommendations ("Because you watched…") use only Jellyfin's own provider and are not changed.
 - Jellyfin 10.11 has no such provider: the plugin's own "Similar, picked for you" row works on both versions.
+- In the library editor of Jellyfin 12 the "Ratings & Recommendations" checkbox among the similar item providers has
+  no effect and may look unticked: use the plugin's library ticks instead.
 
 ## Jellyfin 10.11: suggestions (optional)
 

@@ -117,6 +117,8 @@ Limiti:
   in fondo invece di sparire, perché Jellyfin li aggiungerebbe di nuovo in posizioni qualsiasi.
 - I consigli film di Jellyfin ("Perché hai guardato…") usano solo il provider di Jellyfin e non cambiano.
 - Jellyfin 10.11 non ha questo provider: la riga "Simili, scelti per te" del plugin funziona su entrambe le versioni.
+- Nell'editor della libreria di Jellyfin 12 la casella "Ratings & Recommendations" tra i provider dei simili non ha
+  effetto e può apparire senza spunta: usa le spunte delle librerie del plugin.
 
 ## Jellyfin 10.11: suggerimenti (opzionale)
 
