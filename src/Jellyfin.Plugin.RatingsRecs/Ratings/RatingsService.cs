@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using Jellyfin.Data.Enums;
@@ -28,6 +29,9 @@ public sealed class RatingsService
     private readonly TimeProvider _clock;
     private readonly IPluginConfigProvider _config;
     private readonly ILogger<RatingsService> _logger;
+
+    // One gate per user around "store write + native mirror": two requests must not leave native data stale.
+    private readonly ConcurrentDictionary<Guid, object> _gates = new();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RatingsService"/> class.
@@ -100,8 +104,12 @@ public sealed class RatingsService
             return RatingOutcome.NotRateable;
         }
 
-        entry = _store.SetExplicit(user.Id, item.Id, itemType, value, (item as Season)?.SeriesId);
-        _mirror.Apply(user, item, value);
+        lock (Gate(user.Id))
+        {
+            entry = _store.SetExplicit(user.Id, item.Id, itemType, value, (item as Season)?.SeriesId);
+            _mirror.Apply(user, item, value);
+        }
+
         return RatingOutcome.Ok;
     }
 
@@ -114,17 +122,20 @@ public sealed class RatingsService
     public RatingEntry? Remove(User user, Guid itemId)
     {
         ArgumentNullException.ThrowIfNull(user);
-        var removed = _store.Remove(user.Id, itemId);
-        if (removed is not null)
+        lock (Gate(user.Id))
         {
-            var item = FindVisible(user, itemId);
-            if (item is not null)
+            var removed = _store.Remove(user.Id, itemId);
+            if (removed is not null)
             {
-                _mirror.Apply(user, item, null);
+                var item = FindVisible(user, itemId);
+                if (item is not null)
+                {
+                    _mirror.Apply(user, item, null);
+                }
             }
-        }
 
-        return removed;
+            return removed;
+        }
     }
 
     /// <summary>
@@ -151,8 +162,12 @@ public sealed class RatingsService
                 continue;
             }
 
-            _store.SetExplicit(user.Id, item.Id, itemType, RatingLevels.Amazing);
-            _mirror.Apply(user, item, RatingLevels.Amazing);
+            lock (Gate(user.Id))
+            {
+                _store.SetExplicit(user.Id, item.Id, itemType, RatingLevels.Amazing);
+                _mirror.Apply(user, item, RatingLevels.Amazing);
+            }
+
             imported++;
         }
 
@@ -231,16 +246,19 @@ public sealed class RatingsService
             matched.Add(entry);
         }
 
-        var merge = _store.Merge(user.Id, matched);
-
-        foreach (var entry in matched.Where(e => e.IsExplicit))
+        MergeResult merge;
+        lock (Gate(user.Id))
         {
-            if (_store.Get(user.Id, entry.ItemId) is { IsExplicit: true } current && current.Value == entry.Value)
+            merge = _store.Merge(user.Id, matched);
+            foreach (var entry in matched.Where(e => e.IsExplicit))
             {
-                var item = FindVisible(user, entry.ItemId);
-                if (item is not null && RateableItems.GetItemType(item, SeriesRatingMode.Both) is not null)
+                if (_store.Get(user.Id, entry.ItemId) is { IsExplicit: true } current && current.Value == entry.Value)
                 {
-                    _mirror.Apply(user, item, current.Value);
+                    var item = FindVisible(user, entry.ItemId);
+                    if (item is not null && RateableItems.GetItemType(item, SeriesRatingMode.Both) is not null)
+                    {
+                        _mirror.Apply(user, item, current.Value);
+                    }
                 }
             }
         }
@@ -291,16 +309,20 @@ public sealed class RatingsService
             return RatingOutcome.InvalidValue;
         }
 
-        foreach (var season in _library.GetItems(user, [BaseItemKind.Season]).OfType<Season>().Where(s => s.SeriesId == seriesId))
+        var seasons = _library.GetItems(user, [BaseItemKind.Season]).OfType<Season>().Where(s => s.SeriesId == seriesId).ToList();
+        lock (Gate(user.Id))
         {
-            if (_store.Get(user.Id, season.Id) is { IsExplicit: true })
+            foreach (var season in seasons)
             {
-                continue;
-            }
+                if (_store.Get(user.Id, season.Id) is { IsExplicit: true })
+                {
+                    continue;
+                }
 
-            _store.SetExplicit(user.Id, season.Id, "Season", seriesRating.Value, seriesId);
-            _mirror.Apply(user, season, seriesRating.Value);
-            copied++;
+                _store.SetExplicit(user.Id, season.Id, "Season", seriesRating.Value, seriesId);
+                _mirror.Apply(user, season, seriesRating.Value);
+                copied++;
+            }
         }
 
         return RatingOutcome.Ok;
@@ -316,6 +338,8 @@ public sealed class RatingsService
         BaseItemKind.Season => "Season",
         _ => string.Empty,
     };
+
+    private object Gate(Guid userId) => _gates.GetOrAdd(userId, _ => new object());
 
     private BaseItem? FindVisible(User user, Guid itemId)
     {
