@@ -69,6 +69,9 @@ public sealed class SuggestionsOverrideFilter : IAsyncResultFilter
                 if (replaced is not null)
                 {
                     result.Value = replaced;
+
+                    // The answer now depends on the token's user, not only on the URL (docs/REVIEW.md OVR-5).
+                    context.HttpContext.Response.Headers.CacheControl = "private, no-store";
                 }
             }
             catch (Exception ex)
