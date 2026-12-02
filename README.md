@@ -149,7 +149,9 @@ starting from the best-matching season instead of season 1.
 ## Privacy
 
 The plugin makes **no outgoing network calls** and collects **no usage statistics**. Ratings stay in the plugin's data
-folder on your server (one JSON file per user) and in Jellyfin's own database.
+folder on your server (one JSON file per user) and in Jellyfin's own database. Deleting a user in Jellyfin deletes
+their rating files. To restore rating files by hand, stop Jellyfin first: a running server overwrites them with what
+it holds in memory.
 
 ## Migrating from Jellyfin 10.11 to 12
 

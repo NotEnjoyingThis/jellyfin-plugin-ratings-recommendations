@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using Jellyfin.Data.Events.Users;
 using Jellyfin.Plugin.RatingsRecs.Api;
 using Jellyfin.Plugin.RatingsRecs.Compat;
 using Jellyfin.Plugin.RatingsRecs.Configuration;
@@ -10,6 +11,7 @@ using Jellyfin.Plugin.RatingsRecs.Recommendations;
 using Jellyfin.Plugin.RatingsRecs.Web;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller;
+using MediaBrowser.Controller.Events;
 using MediaBrowser.Controller.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -43,6 +45,7 @@ public class ServiceRegistrator : IPluginServiceRegistrator
             Path.Combine(sp.GetRequiredService<IApplicationPaths>().PluginConfigurationsPath, DataFolderName, "ratings"),
             sp.GetRequiredService<ILogger<RatingStore>>(),
             sp.GetRequiredService<TimeProvider>()));
+        serviceCollection.AddScoped<IEventConsumer<UserDeletedEventArgs>, UserDeletedConsumer>();
         serviceCollection.AddSingleton<NativeMirror>();
         serviceCollection.AddSingleton<RatingsService>();
 

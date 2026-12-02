@@ -34,6 +34,7 @@ public sealed class RatingStore : IRatingStore
     private readonly TimeProvider _clock;
     // Lazy: GetOrAdd may run the factory in parallel, and reading a corrupt file moves it aside (docs/REVIEW.md FILE-4).
     private readonly ConcurrentDictionary<Guid, Lazy<UserRatings>> _users = new();
+    private int _orphansCleaned;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RatingStore"/> class.
@@ -301,6 +302,24 @@ public sealed class RatingStore : IRatingStore
         OnChanged(userId);
     }
 
+    /// <inheritdoc />
+    public void DeleteUser(Guid userId)
+    {
+        _users.TryRemove(userId, out _);
+        if (!Directory.Exists(_directory))
+        {
+            return;
+        }
+
+        // <id>.json, <id>.json.bak and <id>.json.corrupt-*: nothing of a deleted user is kept (docs/REVIEW.md FILE-7).
+        foreach (var file in Directory.EnumerateFiles(_directory, userId.ToString("D", CultureInfo.InvariantCulture) + ".json*"))
+        {
+            TryDelete(file);
+        }
+
+        _logger.LogInformation("Deleted the rating files of deleted user {UserId}", userId);
+    }
+
     private static bool IsKnownSource(string source)
         => source is RatingSources.Explicit or RatingSources.Implicit;
 
@@ -452,6 +471,7 @@ public sealed class RatingStore : IRatingStore
         try
         {
             Directory.CreateDirectory(_directory);
+            CleanOrphansOnce();
 
             // Data on disk before the rename, so a crash leaves the old file or the new one, never an empty one.
             using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))
@@ -473,6 +493,21 @@ public sealed class RatingStore : IRatingStore
             undo();
             TryDelete(temp);
             throw;
+        }
+    }
+
+    // Temporary files of a save interrupted by a crash: removed once per run, at the first save (FILE-7).
+    private void CleanOrphansOnce()
+    {
+        if (Interlocked.Exchange(ref _orphansCleaned, 1) == 1)
+        {
+            return;
+        }
+
+        var limit = _clock.GetUtcNow().UtcDateTime.AddHours(-1);
+        foreach (var file in Directory.EnumerateFiles(_directory, "*.tmp").Where(f => File.GetLastWriteTimeUtc(f) < limit))
+        {
+            TryDelete(file);
         }
     }
 

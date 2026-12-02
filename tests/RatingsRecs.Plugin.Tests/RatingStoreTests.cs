@@ -86,6 +86,38 @@ public sealed class RatingStoreTests : IDisposable
         Assert.Single(Directory.GetFiles(_dir.Path, "*.corrupt-*"));
     }
 
+    // docs/REVIEW.md FILE-7: nothing of a deleted user is kept, and temporary files of a crashed save are cleaned up.
+    [Fact]
+    public async Task DeletedUser_LeavesNoFiles_AndOtherUsersAreKept()
+    {
+        var other = Guid.NewGuid();
+        var store = NewStore();
+        store.SetExplicit(_user, _item, "Movie", RatingLevels.Good);
+        store.SetExplicit(_user, Guid.NewGuid(), "Movie", RatingLevels.Hate);
+        store.SetExplicit(other, _item, "Movie", RatingLevels.Good);
+        var user = new Jellyfin.Database.Implementations.Entities.User("gone", "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider", "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider");
+        typeof(Jellyfin.Database.Implementations.Entities.User).GetProperty("Id")!.SetValue(user, _user);
+
+        await new UserDeletedConsumer(store, NullLogger<UserDeletedConsumer>.Instance).OnEvent(new Jellyfin.Data.Events.Users.UserDeletedEventArgs(user));
+
+        Assert.Empty(Directory.GetFiles(_dir.Path, _user.ToString("D") + "*"));
+        Assert.Empty(store.GetAll(_user));
+        Assert.Single(NewStore().GetAll(other));
+    }
+
+    [Fact]
+    public void OldTemporaryFiles_AreRemovedByTheFirstSave()
+    {
+        Directory.CreateDirectory(_dir.Path);
+        var orphan = Path.Combine(_dir.Path, _user.ToString("D") + ".json.abc.tmp");
+        File.WriteAllText(orphan, "{");
+        File.SetLastWriteTimeUtc(orphan, Start.UtcDateTime.AddHours(-2));
+
+        NewStore().SetExplicit(_user, _item, "Movie", RatingLevels.Good);
+
+        Assert.False(File.Exists(orphan));
+    }
+
     [Fact]
     public void Get_Unrated_ReturnsNull()
     {

@@ -96,4 +96,10 @@ public interface IRatingStore
     /// <param name="userId">The user.</param>
     /// <param name="preferences">The preferences.</param>
     void SetPreferences(Guid userId, UserPreferences preferences);
+
+    /// <summary>
+    /// Deletes every file of a deleted user (ratings, backup, set-aside copies) and forgets them in memory.
+    /// </summary>
+    /// <param name="userId">The user.</param>
+    void DeleteUser(Guid userId);
 }

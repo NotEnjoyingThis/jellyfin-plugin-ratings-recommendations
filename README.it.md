@@ -153,7 +153,9 @@ i consigli indicheranno da quale stagione partire invece della stagione 1.
 ## Privacy
 
 Il plugin **non fa chiamate di rete in uscita** e **non raccoglie statistiche d'uso**. I voti restano nella cartella
-dati del plugin sul tuo server (un file JSON per utente) e nel database di Jellyfin.
+dati del plugin sul tuo server (un file JSON per utente) e nel database di Jellyfin. Eliminando un utente in Jellyfin
+si eliminano anche i suoi file dei voti. Per ripristinare i file dei voti a mano, ferma prima Jellyfin: un server acceso
+li sovrascrive con ciò che ha in memoria.
 
 ## Migrazione da Jellyfin 10.11 a 12
 
