@@ -68,11 +68,17 @@ Stato di ogni problema in `docs/REVIEW.md` (fuori dal repository). Note che il c
   com'era (snapshot/undo). Scrittura dei voti e mirror nativo stanno sotto un lock per utente (`RatingsService`).
 - **Import CSV:** massimo 20.000 righe e 1.000 errori, valori ripetuti negli errori tagliati a 80 caratteri, corpo letto a blocchi.
 - **Ricalcoli:** solo quando un film o un episodio diventa visto (fine riproduzione o segna come visto); un solo ricalcolo di tutti
-  alla volta. Il salvataggio delle impostazioni fa ancora ricalcolare tutti (non sempre serve: lasciato così, costa un giro in background).
+  alla volta. Il salvataggio delle impostazioni fa ricalcolare tutti solo se cambia un campo che non sia di presentazione
+  (`RecomputeScheduler.PresentationOnly`: nomi dei livelli, righe, menu, override 10.11, librerie del provider 12, "+3 mette il
+  Preferito"). Un campo nuovo fa ricalcolare finché non viene aggiunto a quell'elenco.
 - **10.11, persone:** cache per elemento finché `DateLastSaved` non cambia, condivisa tra utenti. Non si svuota per gli elementi
   cancellati fino al riavvio (pochi KB ciascuno).
 - **Query della libreria:** niente immagini; dati utente solo dove vengono letti (Jellyfin mette in cache dati utente vuoti per gli
-  elementi caricati senza, quindi solo le query i cui elementi non arrivano mai a `GetUserData`). `GroupByPresentationUniqueKey` lasciato com'è.
+  elementi caricati senza, quindi solo le query i cui elementi non arrivano mai a `GetUserData`). `GroupByPresentationUniqueKey` lasciato com'è
+  (senza raggruppamento un episodio in due librerie conterebbe due volte). Il ricalcolo completo legge tutti gli episodi una volta
+  (`AllEpisodes`, già serviva al resoconto dei crediti); in "Serie intera" ogni utente ne prende i conteggi solo per le serie che ha
+  iniziato, filtrati con `IsVisible` (controllo parentale). Le modalità per stagione e il ricalcolo di un solo utente leggono ancora
+  gli episodi dell'utente.
 - **Media rimossi o nascosti (ENG-2, DESIGN 6.4):** il calcolo in background salva le caratteristiche dei media votati che sono in
   libreria in `RatingsRecs/profile-items.json` (uno per server, solo se cambiano; tolti quando nessun utente li vota più). Quando un
   media votato non è più visibile all'utente, il motore riceve quelle caratteristiche come "solo profilo": contano per il profilo dei
@@ -108,6 +114,10 @@ Stato di ogni problema in `docs/REVIEW.md` (fuori dal repository). Note che il c
   riproduzione, toast e testi per lettori di schermo; i voti in cache scadono dopo 5 minuti, quello del media aperto a ogni
   visita. Test automatici in `tests/web/ratings.test.cjs` (node:test, DOM minimo scritto a mano, nessuna dipendenza):
   `node --test` vuole il percorso del file, non la cartella (vedi sotto, rilascio 1.0.0).
+- **Test con interfacce di Jellyfin diverse tra 10.11 e 12 (QUAL-10):** `IDtoService` e `IUserDataManager` sono finti con
+  `System.Reflection.DispatchProxy` (libreria standard): il proxy implementa solo i metodi usati (`GetBaseItemDtos`,
+  `add/remove_UserDataSaved`) e compila su entrambe le build senza `#if`. Il finto di `IUserDataGateway` alza `UserDataSaved`
+  dentro `Save`, sul thread che salva, come Jellyfin.
 - **Rilascio (PIPE-5):** una build che non è la più bassa deve avere `targetAbi` `<major>.0.0.0`, altrimenti i server di quella
   major sotto quella versione riceverebbero l'altra build come aggiornamento.
 

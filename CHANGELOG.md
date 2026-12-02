@@ -57,9 +57,11 @@ The section of each version is used for the GitHub Release notes and the `change
   tabs and marks the current one, icons are hidden from screen readers, announcements are reliable.
 
 ### Changed
-- Recommendations are recomputed only when a movie or an episode becomes watched, and never twice at the same time.
+- Recommendations are recomputed only when a movie or an episode becomes watched, or when a setting the engine uses
+  changes (not for row sizes, names, menu or delivery options), and never twice at the same time.
 - Faster recomputation: on Jellyfin 10.11 people are cached per item; library queries load no images and user data only
-  where needed; "Watched, to rate" no longer loads the items it skips.
+  where needed; every episode is read once per full recomputation instead of once per user (whole-series mode);
+  "Watched, to rate" no longer loads the items it skips.
 - Release workflow: build and publish run as separate jobs with the least permissions, actions are pinned, and the
   manifest entry uses the `build.yaml` and `CHANGELOG.md` of the tag.
 - Release workflow: the manifest push retries after a rebase, a build that is not the lowest must target `<major>.0.0.0`;
