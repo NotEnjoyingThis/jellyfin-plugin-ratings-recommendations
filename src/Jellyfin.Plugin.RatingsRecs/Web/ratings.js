@@ -1756,6 +1756,20 @@
         }
     }
 
+    // The TV layout's clock and the now-playing bar change the DOM every second: changes only there never need a
+    // scan (docs/REVIEW.md WEB-4).
+    var CHROME_ONLY = '.skinHeader, .nowPlayingBar, .rr-toast, .rr-sr-only';
+
+    function onMutations(records) {
+        for (var i = 0; i < records.length; i++) {
+            var target = records[i].target;
+            if (!target || !target.closest || !target.closest(CHROME_ONLY)) {
+                schedule();
+                return;
+            }
+        }
+    }
+
     // A popup left open would float over the next page (docs/REVIEW.md WEB-3).
     function onNavigate() {
         if (state.openWidget) {
@@ -1785,7 +1799,7 @@
         try {
             ensureStylesheet();
             liveRegion();
-            new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+            new MutationObserver(onMutations).observe(document.body, { childList: true, subtree: true });
             document.addEventListener('viewshow', function () {
                 state.homeStale = true;
                 state.waitUntil = {};
