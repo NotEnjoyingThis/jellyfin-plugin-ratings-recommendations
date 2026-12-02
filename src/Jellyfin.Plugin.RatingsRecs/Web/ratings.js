@@ -397,7 +397,7 @@
         var toggle = document.createElement('button');
         toggle.type = 'button';
         toggle.className = cleanClassName(heart.className) + ' rr-toggle';
-        toggle.setAttribute('aria-haspopup', 'true');
+        // A disclosure button (aria-expanded + aria-controls): aria-haspopup would announce a menu (docs/REVIEW.md A11Y-2).
         toggle.setAttribute('aria-expanded', 'false');
         toggle.setAttribute('aria-controls', id);
 
@@ -406,7 +406,13 @@
         bar.className = 'rr-bar' + (compact ? ' rr-compact' : '');
         bar.setAttribute('role', 'radiogroup');
         bar.setAttribute('aria-label', t('ratingGroup'));
+        bar.setAttribute('aria-describedby', id + '-hint');
         bar.hidden = true;
+        var hint = document.createElement('span');
+        hint.id = id + '-hint';
+        hint.className = 'rr-sr-only';
+        hint.textContent = t('removeHint');
+        bar.appendChild(hint);
         LEVELS.forEach(function (level) {
             var button = document.createElement('button');
             button.type = 'button';
@@ -735,6 +741,13 @@
     document.addEventListener('click', function () {
         if (state.openWidget) {
             close(state.openWidget, false);
+        }
+    });
+
+    // Esc closes a popup opened by hovering too, wherever the focus is (WCAG 1.4.13, docs/REVIEW.md A11Y-2).
+    document.addEventListener('keydown', function (e) {
+        if (state.openWidget && (e.key === 'Escape' || e.key === 'Esc')) {
+            close(state.openWidget, state.openWidget.__rrBar.contains(document.activeElement));
         }
     });
 
