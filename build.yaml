@@ -4,7 +4,7 @@
 # The version is the same for both builds; only targetAbi/framework differ.
 name: "Ratings & Recommendations"
 guid: "4d56ae7e-38cb-431c-bff8-e135c2087aa5"
-version: "1.0.0.0"
+version: "1.0.1.0"
 owner: "NotEnjoyingThis"
 category: "General"
 overview: "Replace the favourite heart with a 4-level rating and get recommendations based on what you liked and disliked. Requires Jellyfin 10.11.9+ or 12.0+."

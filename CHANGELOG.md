@@ -8,6 +8,8 @@ The section of each version is used for the GitHub Release notes and the `change
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-02
+
 ### Security
 - CSV import no longer matches, and CSV export no longer describes, items in libraries you cannot see or blocked by
   parental control.
