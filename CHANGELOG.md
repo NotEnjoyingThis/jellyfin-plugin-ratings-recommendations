@@ -10,6 +10,8 @@ Write it for Jellyfin users: what changes for them, in plain words. Put develope
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-03
+
 ### Changed
 - Settings page: help texts under "k (smoothing)", "Half-life in days" and "Diversity λ".
 - Settings page: the Jellyfin 12 "More like this" text now matches what the plugin does. The provider stays in the
