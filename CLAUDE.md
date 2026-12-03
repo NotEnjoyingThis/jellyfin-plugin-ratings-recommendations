@@ -1,4 +1,4 @@
-# CLAUDE.md â€” Ratings & Recommendations (Jellyfin plugin)
+# CLAUDE.md — Ratings & Recommendations (Jellyfin plugin)
 
 ## Goal
 Jellyfin server plugin that replaces the Favorites heart in the web client with a 4-level rating
@@ -6,10 +6,10 @@ Jellyfin server plugin that replaces the Favorites heart in the web client with 
 (`Likes`, `Rating`, `IsFavorite`) and computes local, content-based recommendations per user.
 
 **The specification is [docs/DESIGN.md](docs/DESIGN.md).** If anything here conflicts with it, the design wins;
-deliberate deviations are listed in [docs/NOTES.md](docs/NOTES.md) â†’ "Deviazioni dal design" (keep that section updated
+deliberate deviations are listed in [docs/NOTES.md](docs/NOTES.md) → "Deviazioni dal design" (keep that section updated
 at every milestone). API findings (10.11 vs 12 signatures, selectors) also go in docs/NOTES.md.
 
-## Fixed identifiers â€” NEVER change
+## Fixed identifiers — NEVER change
 - Plugin GUID: **`4d56ae7e-38cb-431c-bff8-e135c2087aa5`** (Plugin.cs, build.yaml, meta.json, manifest.json, configPage.html, tests)
 - Assembly / technical name: `Jellyfin.Plugin.RatingsRecs`; catalog name "Ratings & Recommendations"
 - Repository: https://github.com/NotEnjoyingThis/jellyfin-plugin-ratings-recommendations (GPL-3.0)
@@ -78,24 +78,24 @@ scripts/                           release.mjs (+ tests: node --test scripts/rel
 ## Current status
 - **v1.0.3 released** (2026-12-03: settings page help texts, provider text; v1.0.2 and v1.0.1 on 2026-12-02,
   v1.0.0 on 2026-11-11): GitHub Release + `manifest.json`
-  updated by the workflow. Install from the catalog and the updates 1.0.0 â†’ 1.0.1 â†’ 1.0.2 passed on clean servers, 1.0.3 via the Jellyfin "Update Plugins" task
+  updated by the workflow. Install from the catalog and the updates 1.0.0 → 1.0.1 → 1.0.2 passed on clean servers, 1.0.3 via the Jellyfin "Update Plugins" task
   (`clean-10.11` :8821, `clean-12` :8822). First review fixes (docs/REVIEW.md) are in 1.0.1, second review fixes
   (docs/REVIEW-2.md) in 1.0.2; both review files stay out of git.
-  New releases: CONTRIBUTING â†’ Releases (CHANGELOG section, push `main`, tag). Push and tag only when the user asks.
+  New releases: CONTRIBUTING → Releases (CHANGELOG section, push `main`, tag). Push and tag only when the user asks.
   Releases are immutable (a tag can never be reused: fix with the next patch); "Protect main" ruleset blocks force push
   and deletion; workflows default to read-only tokens.
 - M6: 10.11 override (`Override/`, registered only in the 10.11 build), `Compatibility` hook, settings page texts in
   `Web/i18n/config-<lang>.json`, release tooling in `scripts/release.mjs` + `.github/workflows/release.yml`.
-- Before 1.0 (NOTES deviations 43â€“45): ratings are given **only on the item page**; cards show a read-only badge on rated
-  items (nothing otherwise); "GiÃ  visti, da valutare" / "Watched, to rate" = watched but not rated (`RateTheseList`,
+- Before 1.0 (NOTES deviations 43–45): ratings are given **only on the item page**; cards show a read-only badge on rated
+  items (nothing otherwise); "Già visti, da valutare" / "Watched, to rate" = watched but not rated (`RateTheseList`,
   `GET /RatingsRecs/RateThese?type=`); monochrome outline icons. Never use the `IsPlayed` query filter for series or
   seasons (ignored on 10.11): compute "fully watched" from the episodes.
 - M5 design: per-library switch in the plugin settings (`SimilarProviderLibraryIds`); `SimilarProviderSync` puts our provider
   first in `TypeOptions.SimilarItemProviderOrder` of the selected libraries via `CollectionFolder.UpdateLibraryOptions` and never
-  creates missing `TypeOptions`. Limits (small libraries, `/Movies/Recommendations`) in NOTES deviations 34â€“37.
-- Web client checks must always cover **Legacy and Modern** layouts on 12 (Settings â†’ Display â†’ layout: `auto` = Modern,
+  creates missing `TypeOptions`. Limits (small libraries, `/Movies/Recommendations`) in NOTES deviations 34–37.
+- Web client checks must always cover **Legacy and Modern** layouts on 12 (Settings → Display → layout: `auto` = Modern,
   `desktop-legacy` = Legacy) plus 10.11.
 
-## Milestones (docs/DESIGN.md Â§9)
-M0 skeleton âœ… â†’ M1 store + API âœ… â†’ M2 web thumbs âœ… â†’ M3 engine âœ… â†’ M3b seasons âœ… â†’ M4 home rows âœ… â†’ M5 JF12 provider âœ… â†’ M6 polish âœ… (release v1.0.0: user's tag).
+## Milestones (docs/DESIGN.md §9)
+M0 skeleton ✅ → M1 store + API ✅ → M2 web thumbs ✅ → M3 engine ✅ → M3b seasons ✅ → M4 home rows ✅ → M5 JF12 provider ✅ → M6 polish ✅ (release v1.0.0: user's tag).
 Stop after each milestone and wait for the user's go-ahead.
