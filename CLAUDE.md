@@ -76,8 +76,9 @@ scripts/                           release.mjs (+ tests: node --test scripts/rel
 - `manifest.json` is only modified by the release pipeline; jf12 entry always before jf10.11 for the same version.
 
 ## Current status
-- **v1.0.2 released** (2026-12-02; v1.0.1 the same day, v1.0.0 on 2026-11-11): GitHub Release + `manifest.json`
-  updated by the workflow. Install from the catalog and the updates 1.0.0 â†’ 1.0.1 â†’ 1.0.2 passed on clean servers
+- **v1.0.3 released** (2026-12-03: settings page help texts, provider text; v1.0.2 and v1.0.1 on 2026-12-02,
+  v1.0.0 on 2026-11-11): GitHub Release + `manifest.json`
+  updated by the workflow. Install from the catalog and the updates 1.0.0 â†’ 1.0.1 â†’ 1.0.2 passed on clean servers, 1.0.3 via the Jellyfin "Update Plugins" task
   (`clean-10.11` :8821, `clean-12` :8822). First review fixes (docs/REVIEW.md) are in 1.0.1, second review fixes
   (docs/REVIEW-2.md) in 1.0.2; both review files stay out of git.
   New releases: CONTRIBUTING â†’ Releases (CHANGELOG section, push `main`, tag). Push and tag only when the user asks.
