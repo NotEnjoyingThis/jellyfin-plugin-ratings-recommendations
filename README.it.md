@@ -44,7 +44,7 @@ Gli screenshot vengono da un server di prova con una libreria inventata (Jellyfi
 
 ## Avvio rapido
 
-1. Aggiungi i due repository in **Pannello di controllo → Plugin → Manage Repositories** (URL in [Installazione](#installazione)).
+1. Aggiungi i due repository in **Pannello di controllo → Plugin → Gestisci Archivi** (URL in [Installazione](#installazione)).
 2. Installa **File Transformation** e **Ratings & Recommendations** da **Pannello di controllo → Plugin → Disponibile**.
 3. Riavvia Jellyfin.
 4. Ricarica il client web con **Ctrl+F5**.
@@ -118,11 +118,12 @@ Il secondo repository è di un altro autore, IAmParadox27. Non fa parte di quest
 
 I passi sono uguali su Jellyfin 10.11 e 12. Jellyfin installa la build adatta al tuo server.
 
-1. Apri **Pannello di controllo → Plugin** e scegli **Manage Repositories**.
-2. Scegli **+**, inserisci un nome qualsiasi e il primo URL qui sopra. Salva. Ripeti col secondo URL.
+1. Apri **Pannello di controllo → Plugin** e scegli **Gestisci Archivi**.
+2. Scegli **+**, inserisci un nome qualsiasi e il primo URL qui sopra, poi scegli **Aggiungi**. Ripeti col secondo URL.
 3. Torna in **Pannello di controllo → Plugin** e scegli **Disponibile**.
-4. Apri **File Transformation** e scegli **Installa**. Fai lo stesso con **Ratings & Recommendations**.
-5. Riavvia Jellyfin: **Pannello di controllo → Riavvio**.
+4. Apri **File Transformation**, scegli **Installa** e conferma l'avviso sui plugin di terze parti.
+   Fai lo stesso con **Ratings & Recommendations**.
+5. Riavvia Jellyfin: **Pannello di controllo → Riavvio**, poi conferma.
 6. Ricarica il client web con **Ctrl+F5**.
 
 Poi apri **Pannello di controllo → Plugin → Ratings & Recommendations**.

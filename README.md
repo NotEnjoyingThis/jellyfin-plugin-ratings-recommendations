@@ -119,10 +119,11 @@ The second repository belongs to another author, IAmParadox27. It is not part of
 The steps are the same on Jellyfin 10.11 and 12. Jellyfin installs the build that matches your server.
 
 1. Open **Dashboard → Plugins** and select **Manage Repositories**.
-2. Select **+**, enter any name and the first URL above. Save. Repeat with the second URL.
+2. Select **+**, enter any name and the first URL above, then select **Add**. Repeat with the second URL.
 3. Back in **Dashboard → Plugins**, select **Available**.
-4. Open **File Transformation** and select **Install**. Do the same for **Ratings & Recommendations**.
-5. Restart Jellyfin: **Dashboard → Restart**.
+4. Open **File Transformation**, select **Install** and confirm the third-party plugin warning.
+   Do the same for **Ratings & Recommendations**.
+5. Restart Jellyfin: **Dashboard → Restart**, then confirm.
 6. Reload the web client with **Ctrl+F5**.
 
 Then open **Dashboard → Plugins → Ratings & Recommendations**.
