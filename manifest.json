@@ -9,6 +9,22 @@
     "imageUrl": "https://raw.githubusercontent.com/NotEnjoyingThis/jellyfin-plugin-ratings-recommendations/main/assets/logo.png",
     "versions": [
       {
+        "version": "1.0.3.0",
+        "changelog": "### Changed\n- Settings page: help texts under \"k (smoothing)\", \"Half-life in days\" and \"Diversity λ\".\n- Settings page: the Jellyfin 12 \"More like this\" text now matches what the plugin does. The provider stays in the\n  other libraries but returns nothing there.\n- Wording: \"Favorites\" instead of \"Favourites\", as in Jellyfin.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/NotEnjoyingThis/jellyfin-plugin-ratings-recommendations/releases/download/v1.0.3/ratings-recommendations_1.0.3.0_jf12.zip",
+        "checksum": "103a048ff03fe3acdf7fbace3a48685e",
+        "timestamp": "2026-12-03T09:16:47Z"
+      },
+      {
+        "version": "1.0.3.0",
+        "changelog": "### Changed\n- Settings page: help texts under \"k (smoothing)\", \"Half-life in days\" and \"Diversity λ\".\n- Settings page: the Jellyfin 12 \"More like this\" text now matches what the plugin does. The provider stays in the\n  other libraries but returns nothing there.\n- Wording: \"Favorites\" instead of \"Favourites\", as in Jellyfin.",
+        "targetAbi": "10.11.9.0",
+        "sourceUrl": "https://github.com/NotEnjoyingThis/jellyfin-plugin-ratings-recommendations/releases/download/v1.0.3/ratings-recommendations_1.0.3.0_jf10.11.zip",
+        "checksum": "8e687879820144e6878277adc893cfe6",
+        "timestamp": "2026-12-03T09:16:47Z"
+      },
+      {
         "version": "1.0.2.0",
         "changelog": "### Fixed\n- `GET /RatingsRecs/Ratings?itemIds=` accepts at most 200 ids: with more, the URL was longer than the server accepts\n  and the answer was `414 URI Too Long` instead of a clear error. The web client already sends 100 at a time.\n- Deleting a user while one of their ratings is being saved no longer leaves that user's rating file behind.\n- A Favourite turned on by a +3 and then removed and added again in another app is now yours: lowering or removing the\n  +3 no longer turns it off.\n- CSV import and \"copy to seasons\" follow the same Favourite rule as a rating given on the item's page: a +3 that turns\n  the heart on turns it off again when it goes, and an import that lowers such a +3 turns the heart off. Before, an\n  import could make the plugin forget a heart it had turned on.\n\n### Changed\n- The release workflow also runs the web client tests before publishing.",
         "targetAbi": "12.0.0.0",
