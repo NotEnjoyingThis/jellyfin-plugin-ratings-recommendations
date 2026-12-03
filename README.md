@@ -2,221 +2,330 @@
 
 [![Latest release](https://img.shields.io/github/v/release/NotEnjoyingThis/jellyfin-plugin-ratings-recommendations)](https://github.com/NotEnjoyingThis/jellyfin-plugin-ratings-recommendations/releases)
 [![CI](https://github.com/NotEnjoyingThis/jellyfin-plugin-ratings-recommendations/actions/workflows/ci.yml/badge.svg)](https://github.com/NotEnjoyingThis/jellyfin-plugin-ratings-recommendations/actions/workflows/ci.yml)
-![Jellyfin](https://img.shields.io/badge/Jellyfin-10.11.9%2B%20%7C%2012.0%2B-00a4dc)
+[![Jellyfin 10.11.9+ | 12.0+](https://img.shields.io/badge/Jellyfin-10.11.9%2B%20%7C%2012.0%2B-00a4dc)](#requirements-and-compatibility)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
 *[Leggi in italiano](README.it.md)*
 
-Replace the Favourite heart with a 4-level rating — **Hate it (-3)**, **Watchable (-1)**, **Good (+1)**, **Amazing (+3)** —
-and get recommendations built from what you liked *and* what you disliked. Everything is computed on your server.
+Rate movies and series with 4 thumbs instead of the Favorites heart.
+Get personal recommendations from what you liked **and** what you disliked.
+Everything runs on your own server.
 
-**Requires Jellyfin 10.11.9 or later, or Jellyfin 12.0 or later.**
+**Contents:**
+[Screenshots](#screenshots) ·
+[Quick start](#quick-start) ·
+[How it works](#how-it-works) ·
+[Requirements and compatibility](#requirements-and-compatibility) ·
+[Installation](#installation) ·
+[Home rows and the "For you" page](#home-rows-and-the-for-you-page) ·
+[Similar items in Jellyfin 12 and 10.11](#similar-items-in-jellyfin-12-and-1011) ·
+[Configuration](#configuration) ·
+[Per-season ratings](#per-season-ratings) ·
+[Privacy](#privacy) ·
+[Backup and migration](#backup-and-migration) ·
+[Uninstall](#uninstall) ·
+[Troubleshooting](#troubleshooting) ·
+[Support](#support) ·
+[Contributing and building](#contributing-and-building) ·
+[Credits](#credits) ·
+[License and disclaimer](#license-and-disclaimer)
 
-## Features
+## Screenshots
 
-- 4-level thumbs selector in the web client instead of the heart, on the item page: the only place where a rating is
-  given, changed or removed. Cards show a small read-only badge on the items you rated, and nothing on the others.
-- Ratings mirrored onto Jellyfin's own `Likes`, `Rating` and Favourite fields, so they survive an uninstall. A rating
-  replaces the native `Rating`, and removing it clears that field even if it was set before the plugin; a Favourite
-  turned on by Amazing goes away with it, one you had before stays.
-- Personal, content-based recommendations (genres, directors, actors, writers, tags, studios, decades, collections),
-  with explanations such as "Because you loved *X*".
-- "Recommended for you" and "Watched, to rate" home rows (via Home Screen Sections, or added by the plugin script),
-  a "For you" page, and a "Similar, picked for you" row on detail pages.
-- Jellyfin 12: native similar-items provider, so recommendations also reach TV and mobile apps.
-- Jellyfin 10.11: optional override of Jellyfin's suggestions (off by default).
-- Optional per-season ratings for TV series.
-- Imports existing Favourites as +3; CSV export/import of ratings.
+All screenshots come from a test server with a fictional library (Jellyfin 12, Modern layout).
 
-## Compatibility
+![Rating a movie: the thumbs selector opens, the user picks Amazing and the button shows the new rating](assets/screenshots/rate-an-item.gif)
 
-| Jellyfin | Plugin build | Notes |
+![The thumbs selector on a movie page, with the levels Hate it, Watchable, Good and Amazing](assets/screenshots/rating-selector.png)
+
+![Home screen with the rows "Recommended for you", with a reason under each title, and "Watched, to rate"](assets/screenshots/home-rows.png)
+
+![Movies library: rated titles show a small badge with the rating, unrated titles show nothing](assets/screenshots/badges.png)
+
+## Quick start
+
+1. Add the two repositories in **Dashboard → Plugins → Manage Repositories** (URLs in [Installation](#installation)).
+2. Install **File Transformation** and **Ratings & Recommendations** from **Dashboard → Plugins → Available**.
+3. Restart Jellyfin.
+4. Reload the web client with **Ctrl+F5**.
+5. Open a movie, pick a thumb, then check the home screen and the **For you** page.
+
+## How it works
+
+| Level | Value | What it means |
 |---|---|---|
-| 10.11.0 – 10.11.8 | not supported | upgrade Jellyfin to 10.11.9 or later |
-| 10.11.9 – 10.11.x | `jf10.11` (targetAbi 10.11.9.0) | tested on 10.11.11 |
-| 12.0 and later | `jf12` (targetAbi 12.0.0.0) | tested on 12.4 |
+| Hate it | −3 | Show me less of this |
+| Watchable | −1 | Not for me |
+| Good | +1 | I liked it |
+| Amazing | +3 | More like this, please |
 
-Jellyfin picks the right build automatically from the repository.
+- **Rate on the item page.** The thumbs selector replaces the heart on movie and series pages.
+  It is the only place where you give, change or remove a rating.
+- **Cards are read-only.** Rated titles show a small badge with your rating. Unrated titles show nothing.
+- **Recommendations.** The plugin learns what you like from genres, directors, actors, writers, tags, studios, decades and
+  collections. A negative rating counts as much as a positive one: it pushes similar titles down.
+- **Explanations.** Each recommendation says why, for example "Because you loved *Alien*" or "Director: Ridley Scott".
+- **Fewer than 5 ratings.** Recommendations lean on community ratings until you have rated 5 titles.
+  The "For you" page tells you how many ratings are left.
+- **"Watched, to rate".** This row lists what you watched but have not rated yet, newest first.
+  It includes what you watched before installing the plugin.
+- **Favorites.** Amazing also adds the title to your Favorites (you can turn this off).
+  A heart set in a TV or mobile app counts as Amazing (+3).
+- **When it updates.** Recommendations are recomputed after you finish a movie or an episode, and every 6 hours.
+
+The full design, with the formulas, is in [docs/DESIGN.md](docs/DESIGN.md).
+
+## Requirements and compatibility
+
+- **Jellyfin 10.11.9 or later**, or **Jellyfin 12.0 or later**. Jellyfin 10.11.0–10.11.8 is not supported.
+- **File Transformation** plugin, for the thumbs in the web client (see [Installation](#installation)).
+
+| Jellyfin | Plugin build | Tested on |
+|---|---|---|
+| 10.11.9 – 10.11.x | `jf10.11` | 10.11.11 |
+| 12.0 and later | `jf12` | 12.4 |
+
+Jellyfin picks the right build from the repository by itself.
+
+### What works where
+
+| Feature | Web client | TV and mobile apps |
+|---|---|---|
+| Thumbs selector and badges | Yes (needs File Transformation) | No: they keep the heart, which counts as +3 |
+| "Recommended for you" and "Watched, to rate" rows | Yes | No |
+| "For you" page | Yes | No |
+| "Similar, picked for you" row on item pages | Yes | No |
+| Jellyfin 12: personal "More like this" | Yes | Yes |
+| Jellyfin 10.11: personal suggestions (optional) | Yes | Yes |
 
 ## Installation
 
-1. **Dashboard → Plugins → Repositories** (on 10.11: **Catalog** → settings icon) → **+**.
-   Name `Ratings & Recommendations`, URL:
-   ```
-   https://raw.githubusercontent.com/NotEnjoyingThis/jellyfin-plugin-ratings-recommendations/main/manifest.json
-   ```
-2. Add the repository of **File Transformation** (needed for the thumbs in the web client) and, if you want the home rows,
-   **Home Screen Sections**. Both (and Plugin Pages) are in the same repository:
-   ```
-   https://www.iamparadox.dev/jellyfin/plugins/manifest.json
-   ```
-3. **Catalog** → install **File Transformation**, then **Ratings & Recommendations** (optionally **Home Screen Sections**) → restart Jellyfin.
-4. Open **Dashboard → Plugins → Ratings & Recommendations**: the settings page shows whether the dependencies are found.
-5. Reload the web client once with **Ctrl+F5** (the browser may keep the old page in its cache).
+| Plugin | Needed for | Repository |
+|---|---|---|
+| **Ratings & Recommendations** | Everything | This project |
+| **File Transformation** | Thumbs, badges, rows and the "For you" page in the web client | IAmParadox27 |
+| **Home Screen Sections** (optional) | Home rows managed by Home Screen Sections | IAmParadox27 |
+| **Plugin Pages** (optional) | The "Modular Home" settings page of Home Screen Sections | IAmParadox27 |
 
-Updates appear in the dashboard automatically.
+Repository URLs:
 
-**Without File Transformation** the API, the recommendations and the Jellyfin 12 provider still work; the settings page
-shows how to add the script manually.
+```
+https://raw.githubusercontent.com/NotEnjoyingThis/jellyfin-plugin-ratings-recommendations/main/manifest.json
+https://www.iamparadox.dev/jellyfin/plugins/manifest.json
+```
+
+The second repository belongs to another author, IAmParadox27. It is not part of this project.
+
+The steps are the same on Jellyfin 10.11 and 12. Jellyfin installs the build that matches your server.
+
+1. Open **Dashboard → Plugins** and select **Manage Repositories**.
+2. Select **+**, enter any name and the first URL above. Save. Repeat with the second URL.
+3. Back in **Dashboard → Plugins**, select **Available**.
+4. Open **File Transformation** and select **Install**. Do the same for **Ratings & Recommendations**.
+5. Restart Jellyfin: **Dashboard → Restart**.
+6. Reload the web client with **Ctrl+F5**.
+
+Then open **Dashboard → Plugins → Ratings & Recommendations**.
+The top of the page shows whether File Transformation and the other plugins were found.
+Updates appear in **Dashboard → Plugins** like any other plugin.
+
+Without File Transformation the recommendations, the API and the Jellyfin 12 "More like this" still work.
+The settings page then shows how to add the script by hand.
 
 ## Home rows and the "For you" page
 
+The plugin adds two home rows: **Recommended for you** and **Watched, to rate**.
+Without Home Screen Sections, the plugin script adds them at the top of the home screen. Nothing to set up.
+
 ### With Home Screen Sections
 
-Install **Home Screen Sections** and **Plugin Pages** (Plugin Pages adds the *Modular Home* entry users need), then:
+Install **Home Screen Sections** and **Plugin Pages**. Then:
 
-1. **Administrator:** Dashboard → Plugins → **Home Screen Sections** → *Global Settings*:
-   - **Enabled by Default** turns the modular home on for every user (it is off after installation, so otherwise each
-     user has to switch it on);
-   - **Allow User Override** (on by default) lets users switch it on or off and pick their sections.
+1. **Administrator:** open **Dashboard → Plugins → Home Screen Sections**.
+   Turn on **Enabled by Default** to give every user the modular home. Save.
+2. **Each user** (only if Enabled by Default is off, or to pick sections): open **Modular Home**.
+   It is in the side menu (Legacy layout) or in the user menu at the top right (Modern layout).
+   Tick **Enable "Modular Home"**. Under **Enabled Sections**, tick **Recommended for you** and **Watched, to rate**. Save.
+3. Reload the web client with **Ctrl+F5**.
 
-   The *Section Settings* tab chooses which sections exist, their default order and whether users may change each one
-   ("Let the user override this section"). Save; reload the web client with Ctrl+F5.
-2. **Each user** (needed when *Enabled by Default* is off, or to choose sections): open **Modular Home**:
-   - **Legacy layout** (Jellyfin 10.11, or 12 with Settings → Display → Layout "Desktop (legacy)"): side menu;
-   - **Modern layout** (Jellyfin 12 default): the avatar menu at the top right (on a phone: side menu ☰).
-3. Tick **Enable "Modular Home"**, then under **Enabled Sections** tick **Recommended for you** and **Watched, to rate**
-   (and the other sections you want) → **Save** → go back to the home.
+### Where to find "For you"
 
-### Without Home Screen Sections
-
-The plugin script adds both rows at the top of the home by itself (also when Home Screen Sections is installed but not
-enabled).
-
-**"Watched, to rate"** lists what you have watched but not rated yet — including what you watched before installing the
-plugin (Jellyfin's own "played" state): movies you finished, series with at least one episode watched ("Whole series"
-mode) and seasons with every episode watched ("Per season" mode; "Both" shows series and seasons). Most recently
-watched first. Open an item and rate it from its page: it leaves the row at the next load. When there is nothing to
-rate, the row is not shown.
-
-### Where to find the "For you" page
-
-| Layout | Entry point |
+| Layout | Entry |
 |---|---|
-| Legacy (10.11, 12 "Desktop (legacy)") | side menu, under Home |
-| Modern, wide window (12 default) | top bar, before the libraries, and the avatar menu |
-| Modern, narrow window / phone | side menu (☰), under Home |
+| Legacy (10.11, or 12 with Settings → Display → Display mode "Desktop (Legacy)") | Side menu, under Home |
+| Modern, wide window (12 default) | Top bar, and the user menu |
+| Modern, narrow window or phone | Side menu (☰), under Home |
 
-The row titles open it too, scrolled to the matching section (`#/ratingsrecs?section=recommended` or
-`?section=rate`). Movie and series pages get a **Similar, picked for you** row under "More like this".
+The row titles open the page too.
 
-## Jellyfin 12: native "More like this"
+## Similar items in Jellyfin 12 and 10.11
 
-On Jellyfin 12 the plugin can rank the native "More like this" lists of movies and series with each user's taste. These
-lists are also shown by the TV and mobile apps.
+### Jellyfin 12: personal "More like this"
 
-1. Dashboard → Plugins → Ratings & Recommendations → **Delivery** → tick the libraries (movies, shows or mixed) → Save.
-2. The plugin puts its provider first in the "similar items" provider order of those libraries (Dashboard → Libraries →
-   library → similar item providers). The settings page shows where it actually runs first.
-3. To turn it off, untick the library and save: Jellyfin's own lists come back. The provider stays in the order of the
-   library but returns nothing there, and Jellyfin ignores its name once the plugin is uninstalled.
+Jellyfin 12 can rank the "More like this" lists with each user's taste. These lists also appear in TV and mobile apps.
 
-Limits:
-- Items rated negatively are not shown. In a library with fewer titles than the list asks for, they come last instead of
-  being left out, because Jellyfin would add them back in arbitrary positions.
-- Jellyfin's movie recommendations ("Because you watched…") use only Jellyfin's own provider and are not changed.
-- Jellyfin 10.11 has no such provider: the plugin's own "Similar, picked for you" row works on both versions.
-- In the library editor of Jellyfin 12 the "Ratings & Recommendations" checkbox among the similar item providers has
-  no effect and may look unticked: use the plugin's library ticks instead.
+1. Open **Dashboard → Plugins → Ratings & Recommendations → Delivery**.
+2. Tick the movie, show or mixed libraries you want. Save.
 
-## Jellyfin 10.11: suggestions (optional)
+The plugin puts its provider first in the similar item providers of those libraries.
+To go back to Jellyfin's lists, untick the library and save.
 
-Jellyfin 10.11 has no similar-items provider, so the TV and mobile apps keep Jellyfin's own suggestions. As an
-**optional, off-by-default** setting (Delivery → "Jellyfin 10.11: suggestions") the plugin can change two of Jellyfin's
-lists for every client:
+**Rule:** titles you rated Hate it or Watchable are left out.
+**Exception:** in a library with fewer titles than the list asks for, they come last instead.
 
-- `/Items/Suggestions` for movies and series → replaced with the user's recommendations;
-- `/Movies/Recommendations` ("Because you watched…") → each list reordered with the user's taste, without the titles
-  rated negatively.
+Jellyfin's "Because you watched…" movie rows are not changed.
 
-It works by changing Jellyfin's responses, so it depends on Jellyfin internals: if anything goes wrong it switches
-itself off, logs the error and shows it on the settings page. On Jellyfin 12 use the native provider above instead.
+**Library editor checkbox.** In **Dashboard → Libraries**, a "Ratings & Recommendations" checkbox appears among the similar item providers.
+It has no effect, and it may look unticked even when the provider is active.
+This is how Jellyfin 12 treats every local provider, its own included. Use the ticks on the plugin page instead.
+
+### Jellyfin 10.11: personal suggestions (optional)
+
+Jellyfin 10.11 has no similar item providers.
+The plugin can instead reorder Jellyfin's own suggestions for every app, using your taste.
+It is off by default.
+
+- **Turn it on:** **Dashboard → Plugins → Ratings & Recommendations → Delivery → Jellyfin 10.11: suggestions**.
+- **If something fails,** it turns itself off and the settings page says so. Restart Jellyfin to turn it on again.
+
+The technical details are in [docs/NOTES.md](docs/NOTES.md) (deviation 38).
+On Jellyfin 12, use "More like this" above instead.
 
 ## Configuration
 
-Dashboard → Plugins → Ratings & Recommendations. Groups: Ratings (names and values of the levels, Favourite behaviour,
-implicit signals, series rating mode), Engine (category weights, smoothing, half-life, score coefficients, diversity),
-Delivery (home rows, Jellyfin 12 provider, 10.11 suggestions override), Tools (recompute, import Favourites, CSV, preview).
+Open **Dashboard → Plugins → Ratings & Recommendations**.
 
-### Per-season ratings: check your metadata first
+- **Ratings:** names and values of the 4 levels, the Favorites behavior, implicit signals and the TV series rating mode.
+- **Delivery:** home rows, row sizes, the "For you" menu entry, the Jellyfin 12 provider and the 10.11 suggestions.
+- **Engine:** how much each kind of feature counts, and the three settings below. Changes apply at the next
+  recomputation.
+- **Tools:** import Favorites as Amazing, export or import ratings as CSV, recompute now and preview a user's
+  recommendations.
 
-The "Per season" and "Both" modes only give better results if your seasons have **per-episode credits** (directors,
-writers, guest stars). With poor metadata — common with ripped DVDs named by hand — they behave almost like
-"Whole series". Refresh your TV metadata from TMDb or TVDb before enabling them; the settings page shows the share of
-seasons without per-episode credits.
+| Setting | Help text on the settings page |
+|---|---|
+| k (smoothing) | Keeps one rating from deciding a whole genre, actor or director. Higher: each feature needs more ratings to count. Default 2. |
+| Half-life in days | After this many days a rating counts half as much. 0: old ratings count as much as new ones. Default 365. |
+| Diversity λ | 1: pure taste order. Lower: more variety among the first recommendations. Default 0.8. |
 
-Switching mode never deletes ratings: the ratings the current mode does not use are kept and count again if you switch
-back. If users may choose, each user picks a mode on the "For you" page. For anthology series (each season stands
-alone) add the tag `anthology` (or `antologia`) to the series in the metadata editor: recommendations then suggest
-starting from the best-matching season instead of season 1.
+## Per-season ratings
+
+TV series can be rated in 3 modes, under **Ratings → TV series rating mode**:
+
+- **Whole series** (default): one rating per series.
+- **Per season:** one rating per season. Use it when seasons differ a lot.
+- **Both:** series and seasons can be rated.
+
+Users can pick their own mode on the "For you" page, unless you turn that off.
+Changing mode never deletes ratings. Unused ratings count again if you switch back.
+
+**Check your metadata first.** Per-season modes need credits on each episode: directors, writers and guest stars.
+Without them, they work almost like "Whole series".
+Refresh your TV metadata from TMDb or TVDb before you switch.
+The settings page shows how many seasons lack episode credits.
+
+**Anthology series:** add the tag `anthology` (or `antologia`) to the series.
+Recommendations then suggest the best matching season instead of season 1.
 
 ## Privacy
 
-The plugin makes **no outgoing network calls** and collects **no usage statistics**. Ratings stay in the plugin's data
-folder on your server, `plugins/configurations/Jellyfin.Plugin.RatingsRecs/ratings/<userId>.json` (one file per user),
-and in Jellyfin's own database. Deleting a user in Jellyfin deletes their rating files. To restore rating files by hand, stop Jellyfin first: a running server overwrites them with what
-it holds in memory.
+- The plugin makes **no network calls** and sends **no usage data**.
+  When you check for updates, Jellyfin itself downloads the repository URLs.
+- Ratings are stored on your server, one file per user:
+  `<Jellyfin data>/plugins/configurations/Jellyfin.Plugin.RatingsRecs/ratings/<userId>.json`
+  (in Docker usually `/config/plugins/configurations/…`).
+  They are also copied onto Jellyfin's own rating, like and Favorites fields.
+- Each user sees only their own ratings and recommendations.
+  Administrators can read, export, change and delete other users' ratings.
+- Deleting a user in Jellyfin deletes their rating files.
+- **Stop Jellyfin before you edit or restore these files by hand.** A running server overwrites them.
 
-## Migrating from Jellyfin 10.11 to 12
+## Backup and migration
 
-Jellyfin recommends removing third-party plugins before a major upgrade:
+**Back up:** use one of these.
 
-1. Settings page → Tools → **Export CSV** for every user (the export covers the user picked there), or copy the
-   `ratings/` folder above.
-2. Upgrade Jellyfin to 12, then install the plugin from the catalog (the `jf12` build is chosen automatically).
-3. Settings page → **Import CSV**.
+- Copy the `ratings/` folder above (all users).
+- Or open **Tools**, pick a user and select **Export CSV**. Repeat for each user.
 
-Ratings are also mirrored onto Jellyfin's `Likes`/`Rating` fields, which survive the upgrade.
+**Restore or move to a new server, including 10.11 → 12:**
 
-## FAQ
+1. Install the plugin on the new server (the right build is picked by itself).
+2. Open **Tools**, pick the user and select **Import CSV**. Repeat for each user.
 
-**The thumbs do not appear.** Check that File Transformation is installed and active, then reload the page with
-Ctrl+F5. Open the browser console (F12) and look for lines starting with `[RatingsRecs]`.
+The import writes Jellyfin's rating, like and Favorites fields too, with the same rules as rating on the item page.
+Jellyfin recommends removing third-party plugins before a major upgrade: export first.
 
-**Do TV/mobile apps show the thumbs?** No: they keep the heart, which counts as +3. On Jellyfin 12 the "Similar" lists
-in those apps use your ratings.
+## Uninstall
 
-**"Modular Home" (or another Plugin Pages entry) shows "Page not found", and the address is
-`#/userpluginsettings?pageUrl=…` without `.html`.** This is not caused by this plugin. Your browser is running an old
-copy of `main.jellyfin.bundle.js` without the page that Plugin Pages adds (`userpluginsettings.html`), and the web
-client rewrites unknown `….html` addresses without `.html`. For a few seconds after every Jellyfin start (and before
-Plugin Pages is installed) that file is served unmodified and **without `Cache-Control`**: the browser may then keep
-it for a day or more without asking the server again, so a normal reload does not help and neither does adding `.html`.
-Fix, once Jellyfin has fully started:
-- Chrome / Edge: open the developer tools (F12), right-click the reload button → **Empty cache and hard reload**;
-- or clear the browser's site data for your Jellyfin address (you will have to sign in again);
-- or, in the developer tools console on the Jellyfin page, run:
-  ```js
-  fetch([...document.scripts].find(s => /main\.jellyfin\.bundle/.test(s.src)).src, { cache: 'reload' }).then(() => location.reload())
-  ```
-Avoid opening the web client in the first seconds after restarting Jellyfin.
+1. Open **Dashboard → Plugins → Ratings & Recommendations** and select **Uninstall**.
+2. Restart Jellyfin.
+3. Reload the web client with **Ctrl+F5**.
 
-**After an update the settings page looks old or shows untranslated keys.** The browser kept the previous page:
-reload the dashboard with Ctrl+F5.
+On Jellyfin 12, the provider name stays in the library settings. Jellyfin ignores it once the plugin is gone.
 
-**The settings page says "This is the build for Jellyfin 10.11 but the server runs 12".** A zip for the other Jellyfin
-version was installed by hand: remove the plugin and install it from the catalog, which picks the right build.
+**What stays by design:** the copies of your ratings on Jellyfin's rating, like and Favorites fields,
+and the rating files.
 
-**Can other users see my ratings?** No. Every user has separate ratings and recommendations. Administrators (and API
-keys) can read, export, change and delete other users' ratings.
+**Remove everything:** after step 2, delete the folder
+`plugins/configurations/Jellyfin.Plugin.RatingsRecs/` and the file `Jellyfin.Plugin.RatingsRecs.xml` next to it.
 
-**How do I remove the plugin and its data?** Uninstall it from Dashboard → Plugins, restart, then delete the folder
-`plugins/configurations/Jellyfin.Plugin.RatingsRecs/` and the settings file `Jellyfin.Plugin.RatingsRecs.xml` next to
-it. The ratings copied onto Jellyfin's `Rating`/`Likes`/favourites
-stay, by design.
+## Troubleshooting
 
-## Building locally
+**The thumbs do not appear.**
+Check that File Transformation is installed and active, then reload with **Ctrl+F5**.
+The settings page shows the state of every integration.
 
-Requirements: .NET SDK 9 and 10.
+**"Modular Home" or another Plugin Pages entry shows "Page not found".**
+Your browser kept an old copy of Jellyfin's web files. Clear the cache once Jellyfin has fully started:
+
+- **Chrome / Edge:** press **F12**, right-click the reload button, select **Empty cache and hard reload**.
+- **Firefox:** press **Ctrl+Shift+Del**, tick **Cache** only, select **Clear now**, then reload.
+
+Avoid opening the web client in the first seconds after Jellyfin starts. The cause is described in
+[docs/NOTES.md](docs/NOTES.md#pagina-non-trovata-dopo-un-riavvio).
+
+**The settings page looks old or shows untranslated keys.** Reload the dashboard with **Ctrl+F5**.
+
+**The settings page says the build is for the other Jellyfin version.**
+A zip was installed by hand. Uninstall it and install the plugin from **Dashboard → Plugins → Available**.
+
+**Recommendations look generic.** Rate at least 5 titles. Check that your library metadata has genres and people.
+
+### What to attach to a bug report
+
+- **Server log:** **Dashboard → Logs**. Plugin lines start with `Ratings & Recommendations:`.
+- **Browser console:** press **F12**, open **Console**. Plugin lines start with `[RatingsRecs]`.
+- **Versions:** Jellyfin, the plugin, File Transformation and Home Screen Sections, if installed.
+- **Web layout:** Legacy or Modern, and the browser.
+- **Settings page:** a screenshot of the status block at the top.
+
+## Support
+
+- **Bugs:** [open an issue](https://github.com/NotEnjoyingThis/jellyfin-plugin-ratings-recommendations/issues/new/choose).
+- **Questions and ideas:** [Discussions](https://github.com/NotEnjoyingThis/jellyfin-plugin-ratings-recommendations/discussions).
+- **Security problems:** report them privately, as described in [SECURITY.md](SECURITY.md).
+
+## Contributing and building
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+It covers the build, the tests, the Docker test servers and the release process.
 
 ```bash
 dotnet test Jellyfin.Plugin.RatingsRecommendations.sln -c Release
-./build.ps1   # Windows PowerShell 5.1 / PowerShell 7
-./build.sh    # Linux/macOS (needs zip)
+./build.ps1   # Windows; ./build.sh on Linux/macOS
 ```
 
-The zips land in `artifacts/`. See [CONTRIBUTING.md](CONTRIBUTING.md) for the Docker test servers.
+The zips are written to `artifacts/`. Building needs the .NET SDK 9 and 10.
 
-## License
+## Credits
 
-[GPL-3.0](LICENSE). Design document: [docs/DESIGN.md](docs/DESIGN.md).
+- [File Transformation](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation),
+  [Home Screen Sections](https://github.com/IAmParadox27/jellyfin-plugin-home-sections) and
+  [Plugin Pages](https://github.com/IAmParadox27/jellyfin-plugin-pages) by IAmParadox27.
+- The official [Jellyfin plugin template](https://github.com/jellyfin/jellyfin-plugin-template).
+
+## License and disclaimer
+
+[GPL-3.0](LICENSE). This software comes with no warranty.
+
+This project is not affiliated with or endorsed by the Jellyfin project.

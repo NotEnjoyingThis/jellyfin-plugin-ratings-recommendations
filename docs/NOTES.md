@@ -424,6 +424,18 @@ Repository dei plugin: `https://www.iamparadox.dev/jellyfin/plugins/manifest.jso
 - **Plugin Pages** (GUID `5b6550fa-a014-4f4c-8a2c-59a43680ac6d`): 3.x `PluginInterface.RegisterPage(JObject)` con
   `{ id, url, displayText, icon, isEnabledAssembly, isEnabledClass, isEnabledMethod }`; 2.4.x senza `PluginInterface` (solo config.json).
 
+## Pagina non trovata dopo un riavvio
+Sintomo: "Modular Home" (o un'altra voce di Plugin Pages) mostra "Page not found" e l'indirizzo è
+`#/userpluginsettings?pageUrl=…` senza `.html`. Non dipende da questo plugin.
+- Il browser usa una copia vecchia di `main.jellyfin.bundle.js` senza la pagina aggiunta da Plugin Pages
+  (`userpluginsettings.html`); il client web riscrive gli indirizzi `….html` sconosciuti togliendo `.html`.
+- Nei primi secondi dopo ogni avvio di Jellyfin (e prima di installare Plugin Pages) quel file è servito non modificato e
+  **senza `Cache-Control`**: il browser può tenerlo un giorno o più senza richiederlo, quindi un ricaricamento normale non
+  basta e aggiungere `.html` neanche.
+- Rimedio per gli utenti (README → Troubleshooting): svuotare la cache del browser a Jellyfin avviato. Alternativa per chi
+  usa la console degli strumenti di sviluppo, nella pagina di Jellyfin:
+  `fetch([...document.scripts].find(s => /main\.jellyfin\.bundle/.test(s.src)).src, { cache: 'reload' }).then(() => location.reload())`.
+
 ## Server di prova
 - La pagina impostazioni (pagina classica `data-role="page"`) si apre sia in 10.11.11 sia nel layout Modern di 12.4.
 - In 12 l'header `Authorization: MediaBrowser Client=..., Token=...` funziona (le rotte `/emby/*` sono state rimosse).

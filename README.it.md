@@ -2,226 +2,330 @@
 
 [![Ultima release](https://img.shields.io/github/v/release/NotEnjoyingThis/jellyfin-plugin-ratings-recommendations)](https://github.com/NotEnjoyingThis/jellyfin-plugin-ratings-recommendations/releases)
 [![CI](https://github.com/NotEnjoyingThis/jellyfin-plugin-ratings-recommendations/actions/workflows/ci.yml/badge.svg)](https://github.com/NotEnjoyingThis/jellyfin-plugin-ratings-recommendations/actions/workflows/ci.yml)
-![Jellyfin](https://img.shields.io/badge/Jellyfin-10.11.9%2B%20%7C%2012.0%2B-00a4dc)
-[![Licenza: GPL-3.0](https://img.shields.io/badge/licenza-GPL--3.0-blue)](LICENSE)
+[![Jellyfin 10.11.9+ | 12.0+](https://img.shields.io/badge/Jellyfin-10.11.9%2B%20%7C%2012.0%2B-00a4dc)](#requisiti-e-compatibilità)
+[![Licenza: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
 *[Read in English](README.md)*
 
-Sostituisce il cuore dei Preferiti con un voto a 4 livelli — **Detesto (-3)**, **Guardabile (-1)**, **Bello (+1)**,
-**Fantastico (+3)** — e propone consigli costruiti su ciò che ti è piaciuto *e* su ciò che non ti è piaciuto.
-Tutto viene calcolato sul tuo server.
+Vota film e serie con 4 pollici al posto del cuore dei Preferiti.
+Ricevi consigli personali da ciò che ti è piaciuto **e** da ciò che non ti è piaciuto.
+Tutto gira sul tuo server.
 
-**Richiede Jellyfin 10.11.9 o successivo, oppure Jellyfin 12.0 o successivo.**
+**Indice:**
+[Screenshot](#screenshot) ·
+[Avvio rapido](#avvio-rapido) ·
+[Come funziona](#come-funziona) ·
+[Requisiti e compatibilità](#requisiti-e-compatibilità) ·
+[Installazione](#installazione) ·
+[Righe della home e pagina "Per te"](#righe-della-home-e-pagina-per-te) ·
+[Simili in Jellyfin 12 e 10.11](#simili-in-jellyfin-12-e-1011) ·
+[Configurazione](#configurazione) ·
+[Voti per stagione](#voti-per-stagione) ·
+[Privacy](#privacy) ·
+[Backup e migrazione](#backup-e-migrazione) ·
+[Disinstallazione](#disinstallazione) ·
+[Risoluzione dei problemi](#risoluzione-dei-problemi) ·
+[Supporto](#supporto) ·
+[Contribuire e compilare](#contribuire-e-compilare) ·
+[Riconoscimenti](#riconoscimenti) ·
+[Licenza e avvertenze](#licenza-e-avvertenze)
 
-## Funzioni
+## Screenshot
 
-- Selettore a 4 livelli nel client web al posto del cuore, nella pagina del media: è l'unico punto in cui si aggiunge,
-  cambia o toglie un voto. Le locandine mostrano un piccolo badge di sola lettura sui media votati, nulla sugli altri.
-- Voti rispecchiati sui campi nativi di Jellyfin `Likes`, `Rating` e Preferiti: non si perdono disinstallando il plugin.
-  Il voto sostituisce il `Rating` nativo, e toglierlo azzera quel campo anche se era impostato prima del plugin; un
-  Preferito acceso da Fantastico si spegne con lui, uno che c'era già resta.
-- Consigli personali basati sui contenuti (generi, registi, attori, sceneggiatori, tag, studi, decenni, saghe),
-  con spiegazioni come "Perché hai amato *X*".
-- Righe in home "Consigliati per te" e "Già visti, da valutare" (con Home Screen Sections, oppure aggiunte dallo script del plugin),
-  una pagina "Per te" e una riga "Simili, scelti per te" nella pagina dettaglio.
-- Jellyfin 12: provider nativo dei "Simili", così i consigli arrivano anche alle app TV e mobile.
-- Jellyfin 10.11: sostituzione opzionale dei suggerimenti di Jellyfin (spenta di default).
-- Voti per stagione delle serie TV, in opzione.
-- Importazione dei Preferiti come +3; esportazione e importazione dei voti in CSV.
+Gli screenshot vengono da un server di prova con una libreria inventata (Jellyfin 12, layout Modern, interfaccia in inglese).
 
-## Compatibilità
+![Voto di un film: si apre il selettore dei pollici, l'utente sceglie Amazing e il pulsante mostra il nuovo voto](assets/screenshots/rate-an-item.gif)
 
-| Jellyfin | Build del plugin | Note |
+![Il selettore dei pollici nella pagina di un film, con i livelli Hate it, Watchable, Good e Amazing](assets/screenshots/rating-selector.png)
+
+![Home con le righe "Recommended for you", con il motivo sotto ogni titolo, e "Watched, to rate"](assets/screenshots/home-rows.png)
+
+![Libreria Film: i titoli votati hanno un piccolo badge col voto, quelli non votati niente](assets/screenshots/badges.png)
+
+## Avvio rapido
+
+1. Aggiungi i due repository in **Pannello di controllo → Plugin → Manage Repositories** (URL in [Installazione](#installazione)).
+2. Installa **File Transformation** e **Ratings & Recommendations** da **Pannello di controllo → Plugin → Disponibile**.
+3. Riavvia Jellyfin.
+4. Ricarica il client web con **Ctrl+F5**.
+5. Apri un film, scegli un pollice, poi guarda la home e la pagina **Per te**.
+
+## Come funziona
+
+| Livello | Valore | Significato |
 |---|---|---|
-| 10.11.0 – 10.11.8 | non supportata | aggiorna Jellyfin almeno alla 10.11.9 |
-| 10.11.9 – 10.11.x | `jf10.11` (targetAbi 10.11.9.0) | provato su 10.11.11 |
-| 12.0 e successive | `jf12` (targetAbi 12.0.0.0) | provato su 12.4 |
+| Detesto | −3 | Mostrami meno cose così |
+| Guardabile | −1 | Non fa per me |
+| Bello | +1 | Mi è piaciuto |
+| Fantastico | +3 | Ancora cose così, per favore |
+
+- **Si vota nella pagina del titolo.** Il selettore dei pollici sostituisce il cuore nelle pagine di film e serie.
+  È l'unico punto dove dai, cambi o togli un voto.
+- **Le card sono in sola lettura.** I titoli votati hanno un piccolo badge col voto. Quelli non votati niente.
+- **Consigli.** Il plugin impara i tuoi gusti da generi, registi, attori, sceneggiatori, tag, studi, decenni e saghe.
+  Un voto negativo conta quanto uno positivo: spinge in basso i titoli simili.
+- **Spiegazioni.** Ogni consiglio dice il perché, per esempio "Perché hai amato *Alien*" o "Regista: Ridley Scott".
+- **Meno di 5 voti.** Finché non hai votato 5 titoli i consigli si basano soprattutto sui voti della community.
+  La pagina "Per te" dice quanti voti mancano.
+- **"Già visti, da valutare".** Questa riga elenca ciò che hai visto ma non hai ancora votato, dal più recente.
+  Comprende anche ciò che hai visto prima di installare il plugin.
+- **Preferiti.** Fantastico aggiunge il titolo anche ai Preferiti (si può disattivare).
+  Un cuore messo da un'app TV o mobile vale Fantastico (+3).
+- **Quando si aggiorna.** I consigli si ricalcolano quando finisci un film o un episodio, e ogni 6 ore.
+
+Il progetto completo, con le formule, è in [docs/DESIGN.md](docs/DESIGN.md).
+
+## Requisiti e compatibilità
+
+- **Jellyfin 10.11.9 o successivo**, oppure **Jellyfin 12.0 o successivo**. Jellyfin 10.11.0–10.11.8 non è supportato.
+- Plugin **File Transformation**, per i pollici nel client web (vedi [Installazione](#installazione)).
+
+| Jellyfin | Build del plugin | Provato su |
+|---|---|---|
+| 10.11.9 – 10.11.x | `jf10.11` | 10.11.11 |
+| 12.0 e successivi | `jf12` | 12.4 |
 
 Jellyfin sceglie da solo la build giusta dal repository.
 
+### Cosa funziona dove
+
+| Funzione | Client web | App TV e mobile |
+|---|---|---|
+| Selettore dei pollici e badge | Sì (serve File Transformation) | No: tengono il cuore, che vale +3 |
+| Righe "Consigliati per te" e "Già visti, da valutare" | Sì | No |
+| Pagina "Per te" | Sì | No |
+| Riga "Simili, scelti per te" nelle pagine dei titoli | Sì | No |
+| Jellyfin 12: "Simili" personali | Sì | Sì |
+| Jellyfin 10.11: suggerimenti personali (facoltativo) | Sì | Sì |
+
 ## Installazione
 
-1. **Pannello di controllo → Plugin → Repository** (in 10.11: **Catalogo** → icona impostazioni) → **+**.
-   Nome `Ratings & Recommendations`, URL:
-   ```
-   https://raw.githubusercontent.com/NotEnjoyingThis/jellyfin-plugin-ratings-recommendations/main/manifest.json
-   ```
-2. Aggiungi il repository di **File Transformation** (serve per i pollici nel client web) e, se vuoi le righe in home,
-   di **Home Screen Sections**. Entrambi (e Plugin Pages) stanno nello stesso repository:
-   ```
-   https://www.iamparadox.dev/jellyfin/plugins/manifest.json
-   ```
-3. **Catalogo** → installa **File Transformation**, poi **Ratings & Recommendations** (e se vuoi **Home Screen Sections**) → riavvia Jellyfin.
-4. Apri **Pannello di controllo → Plugin → Ratings & Recommendations**: la pagina impostazioni mostra se le dipendenze sono state trovate.
-5. Ricarica una volta il client web con **Ctrl+F5** (il browser potrebbe tenere in cache la pagina vecchia).
+| Plugin | Serve per | Repository |
+|---|---|---|
+| **Ratings & Recommendations** | Tutto | Questo progetto |
+| **File Transformation** | Pollici, badge, righe e pagina "Per te" nel client web | IAmParadox27 |
+| **Home Screen Sections** (facoltativo) | Righe della home gestite da Home Screen Sections | IAmParadox27 |
+| **Plugin Pages** (facoltativo) | La pagina di impostazioni "Modular Home" di Home Screen Sections | IAmParadox27 |
 
-Gli aggiornamenti compaiono da soli nel pannello di controllo.
+URL dei repository:
 
-**Senza File Transformation** l'API, i consigli e il provider di Jellyfin 12 funzionano lo stesso; la pagina impostazioni
-spiega come aggiungere lo script a mano.
+```
+https://raw.githubusercontent.com/NotEnjoyingThis/jellyfin-plugin-ratings-recommendations/main/manifest.json
+https://www.iamparadox.dev/jellyfin/plugins/manifest.json
+```
 
-## Righe in home e pagina "Per te"
+Il secondo repository è di un altro autore, IAmParadox27. Non fa parte di questo progetto.
+
+I passi sono uguali su Jellyfin 10.11 e 12. Jellyfin installa la build adatta al tuo server.
+
+1. Apri **Pannello di controllo → Plugin** e scegli **Manage Repositories**.
+2. Scegli **+**, inserisci un nome qualsiasi e il primo URL qui sopra. Salva. Ripeti col secondo URL.
+3. Torna in **Pannello di controllo → Plugin** e scegli **Disponibile**.
+4. Apri **File Transformation** e scegli **Installa**. Fai lo stesso con **Ratings & Recommendations**.
+5. Riavvia Jellyfin: **Pannello di controllo → Riavvio**.
+6. Ricarica il client web con **Ctrl+F5**.
+
+Poi apri **Pannello di controllo → Plugin → Ratings & Recommendations**.
+In alto la pagina dice se File Transformation e gli altri plugin sono stati trovati.
+Gli aggiornamenti compaiono in **Pannello di controllo → Plugin** come per ogni altro plugin.
+
+Senza File Transformation funzionano comunque i consigli, l'API e i "Simili" di Jellyfin 12.
+La pagina delle impostazioni spiega allora come aggiungere lo script a mano.
+
+## Righe della home e pagina "Per te"
+
+Il plugin aggiunge due righe alla home: **Consigliati per te** e **Già visti, da valutare**.
+Senza Home Screen Sections le aggiunge lo script del plugin in cima alla home. Non serve configurare niente.
 
 ### Con Home Screen Sections
 
-Installa **Home Screen Sections** e **Plugin Pages** (Plugin Pages aggiunge la voce *Modular Home* che serve agli
-utenti), poi:
+Installa **Home Screen Sections** e **Plugin Pages**. Poi:
 
-1. **Amministratore:** Pannello di controllo → Plugin → **Home Screen Sections** → *Global Settings*:
-   - **Enabled by Default** attiva la home modulare per tutti gli utenti (dopo l'installazione è spento, quindi
-     altrimenti ogni utente deve attivarla da sé);
-   - **Allow User Override** (acceso di default) permette agli utenti di attivarla o spegnerla e di scegliere le sezioni.
+1. **Amministratore:** apri **Pannello di controllo → Plugin → Home Screen Sections**.
+   Attiva **Enabled by Default** per dare la home modulare a tutti gli utenti. Salva.
+2. **Ogni utente** (solo se Enabled by Default è spento, o per scegliere le sezioni): apri **Modular Home**.
+   Si trova nel menu laterale (layout Legacy) o nel menu utente in alto a destra (layout Modern).
+   Spunta **Enable "Modular Home"**. In **Enabled Sections** spunta **Consigliati per te** e **Già visti, da valutare**. Salva.
+3. Ricarica il client web con **Ctrl+F5**.
 
-   La scheda *Section Settings* sceglie quali sezioni esistono, l'ordine predefinito e se gli utenti possono cambiarle
-   una per una ("Let the user override this section"). Salva; ricarica il client web con Ctrl+F5.
-2. **Ogni utente** (serve se *Enabled by Default* è spento, o per scegliere le sezioni): apri **Modular Home**:
-   - **layout Legacy** (Jellyfin 10.11, oppure 12 con Impostazioni → Schermo → Layout "Desktop (legacy)"): menu laterale;
-   - **layout Modern** (predefinito in Jellyfin 12): menu dell'avatar in alto a destra (sul telefono: menu laterale ☰).
-3. Spunta **Enable "Modular Home"**, poi sotto **Enabled Sections** spunta **Consigliati per te** e **Già visti, da valutare**
-   (e le altre sezioni che vuoi) → **Save** → torna alla home.
+### Dove trovare "Per te"
 
-### Senza Home Screen Sections
-
-Lo script del plugin aggiunge da solo le due righe in cima alla home (anche quando Home Screen Sections è installato ma
-non attivato).
-
-**"Già visti, da valutare"** elenca ciò che hai visto ma non hai ancora votato, anche quello visto prima di installare il plugin
-(lo stato "visto" di Jellyfin): film visti, serie con almeno un episodio visto (modalità "Serie intera") e stagioni con
-tutti gli episodi visti (modalità "Per stagione"; con "Entrambe" serie e stagioni). Prima i visti più di recente. Apri
-il media e votalo dalla sua pagina: uscirà dalla riga al prossimo caricamento. Se non c'è nulla da votare, la riga
-non compare.
-
-### Dove trovare la pagina "Per te"
-
-| Layout | Punto di accesso |
+| Layout | Voce |
 |---|---|
-| Legacy (10.11, 12 "Desktop (legacy)") | menu laterale, sotto Home |
-| Modern, finestra larga (predefinito in 12) | barra in alto, prima delle librerie, e menu dell'avatar |
-| Modern, finestra stretta / telefono | menu laterale (☰), sotto Home |
+| Legacy (10.11, oppure 12 con Impostazioni → Schermo → Modalità di visualizzazione "Desktop (Legacy)") | Menu laterale, sotto Home |
+| Modern, finestra larga (predefinito su 12) | Barra in alto e menu utente |
+| Modern, finestra stretta o telefono | Menu laterale (☰), sotto Home |
 
-Ci si arriva anche dal titolo delle righe, che porta alla sezione corrispondente (`#/ratingsrecs?section=recommended`
-oppure `?section=rate`). Le pagine di film e serie hanno la riga **Simili, scelti per te** sotto
-"Altri come questo".
+Anche i titoli delle righe aprono la pagina.
 
-## Jellyfin 12: "Simili" nativi
+## Simili in Jellyfin 12 e 10.11
 
-Su Jellyfin 12 il plugin può ordinare col gusto di ogni utente gli elenchi "Altri come questo" nativi di film e serie,
-che compaiono anche nelle app TV e mobile.
+### Jellyfin 12: "Simili" personali
 
-1. Pannello di controllo → Plugin → Ratings & Recommendations → **Consegna** → spunta le librerie (film, serie o miste) → Salva.
-2. Il plugin mette il suo provider per primo nell'ordine dei provider dei simili di quelle librerie (Pannello di
-   controllo → Librerie → libreria → provider dei simili). La pagina impostazioni mostra dove gira davvero per primo.
-3. Per spegnerlo togli la spunta e salva: tornano gli elenchi di Jellyfin. Il provider resta nell'ordine della libreria
-   ma lì non restituisce nulla, e dopo la disinstallazione Jellyfin ne ignora il nome.
+Jellyfin 12 può ordinare gli elenchi "Simili" col gusto di ogni utente. Questi elenchi compaiono anche nelle app TV e mobile.
 
-Limiti:
-- I titoli votati negativamente non compaiono. In una libreria con meno titoli di quanti l'elenco ne chiede finiscono
-  in fondo invece di sparire, perché Jellyfin li aggiungerebbe di nuovo in posizioni qualsiasi.
-- I consigli film di Jellyfin ("Perché hai guardato…") usano solo il provider di Jellyfin e non cambiano.
-- Jellyfin 10.11 non ha questo provider: la riga "Simili, scelti per te" del plugin funziona su entrambe le versioni.
-- Nell'editor della libreria di Jellyfin 12 la casella "Ratings & Recommendations" tra i provider dei simili non ha
-  effetto e può apparire senza spunta: usa le spunte delle librerie del plugin.
+1. Apri **Pannello di controllo → Plugin → Ratings & Recommendations → Consegna**.
+2. Spunta le librerie di film, serie o miste che vuoi. Salva.
 
-## Jellyfin 10.11: suggerimenti (opzionale)
+Il plugin mette il suo provider per primo tra i provider dei simili di quelle librerie.
+Per tornare agli elenchi di Jellyfin togli la spunta alla libreria e salva.
 
-Jellyfin 10.11 non ha il provider dei simili, quindi le app TV e mobile mostrano i suggerimenti di Jellyfin. Come
-opzione **facoltativa e spenta di default** (Consegna → "Jellyfin 10.11: suggerimenti") il plugin può cambiare due
-elenchi di Jellyfin per tutti i client:
+**Regola:** i titoli che hai votato Detesto o Guardabile non compaiono.
+**Eccezione:** in una libreria con meno titoli di quelli richiesti dall'elenco compaiono in fondo.
 
-- `/Items/Suggestions` per film e serie → sostituito con i consigli dell'utente;
-- `/Movies/Recommendations` ("Perché hai guardato…") → ogni elenco riordinato col gusto dell'utente, senza i titoli
-  votati negativamente.
+Le righe "Perché hai guardato…" dei film di Jellyfin non cambiano.
 
-Funziona modificando le risposte di Jellyfin, quindi dipende da dettagli interni: se qualcosa va storto si spegne da
-solo, scrive l'errore nel log e lo mostra nella pagina impostazioni. Su Jellyfin 12 usa invece il provider nativo qui sopra.
+**Casella nell'editor della libreria.** In **Pannello di controllo → Librerie** compare una casella "Ratings & Recommendations" tra i provider dei simili.
+Non ha effetto, e può sembrare non spuntata anche quando il provider è attivo.
+Jellyfin 12 tratta così ogni provider locale, compreso il suo. Usa invece le spunte nella pagina del plugin.
+
+### Jellyfin 10.11: suggerimenti personali (facoltativo)
+
+Jellyfin 10.11 non ha provider dei simili.
+Il plugin può invece riordinare i suggerimenti di Jellyfin per tutte le app, col tuo gusto.
+È spento di default.
+
+- **Per attivarlo:** **Pannello di controllo → Plugin → Ratings & Recommendations → Consegna → Jellyfin 10.11: suggerimenti**.
+- **Se qualcosa va storto** si spegne da solo e la pagina delle impostazioni lo dice. Riavvia Jellyfin per riattivarlo.
+
+I dettagli tecnici sono in [docs/NOTES.md](docs/NOTES.md) (deviazione 38).
+Su Jellyfin 12 usa invece i "Simili" descritti sopra.
 
 ## Configurazione
 
-Pannello di controllo → Plugin → Ratings & Recommendations. Gruppi: Voti (nomi e valori dei livelli, Preferiti,
-segnali impliciti, modalità di voto delle serie), Motore (pesi per categoria, smorzamento, emivita, coefficienti del
-punteggio, diversità), Consegna (righe in home, provider di Jellyfin 12, override dei suggerimenti di 10.11),
-Strumenti (ricalcolo, importa Preferiti, CSV, anteprima).
+Apri **Pannello di controllo → Plugin → Ratings & Recommendations**.
 
-### Voti per stagione: controlla prima i metadati
+- **Voti:** nomi e valori dei 4 livelli, comportamento dei Preferiti, segnali impliciti e modalità di voto delle serie.
+- **Consegna:** righe della home, numero di titoli, voce "Per te" nei menu, provider di Jellyfin 12 e suggerimenti di 10.11.
+- **Motore:** quanto conta ogni tipo di caratteristica, più le tre impostazioni qui sotto. Le modifiche valgono dal
+  ricalcolo successivo.
+- **Strumenti:** importa i Preferiti come Fantastico, esporta o importa i voti in CSV, ricalcola subito e mostra
+  un'anteprima dei consigli di un utente.
 
-Le modalità "Per stagione" ed "Entrambe" danno risultati migliori solo se le stagioni hanno **crediti per episodio**
-(registi, sceneggiatori, guest star). Con metadati scarsi, frequenti nei DVD rippati e nominati a mano, si comportano
-quasi come "Serie intera". Aggiorna i metadati delle serie da TMDb o TVDb prima di attivarle; la pagina impostazioni
-mostra la percentuale di stagioni senza crediti per episodio.
+| Impostazione | Testo di aiuto nella pagina delle impostazioni |
+|---|---|
+| k (smorzamento) | Evita che un solo voto decida un intero genere, attore o regista. Più alto: ogni caratteristica ha bisogno di più voti per contare. Predefinito 2. |
+| Emivita in giorni | Dopo questo numero di giorni un voto conta la metà. 0: i voti vecchi contano come quelli nuovi. Predefinito 365. |
+| λ diversità | 1: solo ordine del gusto. Più basso: più varietà tra i primi consigli. Predefinito 0,8. |
 
-Cambiare modalità non cancella mai i voti: quelli che la modalità attiva non usa restano salvati e tornano validi se
-torni indietro. Se gli utenti possono scegliere, ognuno sceglie la modalità dalla pagina "Per te". Per le serie
-antologiche (ogni stagione è a sé) aggiungi il tag `antologia` (o `anthology`) alla serie dall'editor dei metadati:
-i consigli indicheranno da quale stagione partire invece della stagione 1.
+## Voti per stagione
+
+Le serie TV si possono votare in 3 modi, in **Voti → Modalità di voto delle serie**:
+
+- **Serie intera** (predefinita): un voto per serie.
+- **Per stagione:** un voto per stagione. Usala quando le stagioni sono molto diverse.
+- **Entrambe:** si possono votare serie e stagioni.
+
+Ogni utente può scegliere la sua modalità nella pagina "Per te", a meno che tu non lo disattivi.
+Cambiare modalità non cancella mai i voti. Quelli non usati tornano validi se torni indietro.
+
+**Controlla prima i metadati.** Le modalità per stagione hanno bisogno dei crediti di ogni episodio: registi,
+sceneggiatori e guest star. Senza, funzionano quasi come "Serie intera".
+Aggiorna i metadati delle serie da TMDb o TVDb prima di cambiare.
+La pagina delle impostazioni mostra quante stagioni non hanno crediti per episodio.
+
+**Serie antologiche:** aggiungi alla serie il tag `anthology` (o `antologia`).
+I consigli suggeriscono allora la stagione più adatta invece della stagione 1.
 
 ## Privacy
 
-Il plugin **non fa chiamate di rete in uscita** e **non raccoglie statistiche d'uso**. I voti restano nella cartella
-dati del plugin sul tuo server, `plugins/configurations/Jellyfin.Plugin.RatingsRecs/ratings/<userId>.json` (un file
-per utente), e nel database di Jellyfin. Eliminando un utente in Jellyfin si eliminano anche i suoi file dei voti. Per ripristinare i file dei voti a mano, ferma prima Jellyfin: un server acceso
-li sovrascrive con ciò che ha in memoria.
+- Il plugin **non fa chiamate di rete** e **non invia dati d'uso**.
+  Quando controlli gli aggiornamenti, è Jellyfin a scaricare gli URL dei repository.
+- I voti restano sul tuo server, un file per utente:
+  `<dati di Jellyfin>/plugins/configurations/Jellyfin.Plugin.RatingsRecs/ratings/<userId>.json`
+  (in Docker di solito `/config/plugins/configurations/…`).
+  Sono anche copiati sui campi voto, "mi piace" e Preferiti di Jellyfin.
+- Ogni utente vede solo i propri voti e consigli.
+  Gli amministratori possono leggere, esportare, cambiare e cancellare i voti degli altri utenti.
+- Cancellare un utente in Jellyfin cancella anche i suoi file di voti.
+- **Ferma Jellyfin prima di modificare o ripristinare questi file a mano.** Un server acceso li sovrascrive.
 
-## Migrazione da Jellyfin 10.11 a 12
+## Backup e migrazione
 
-Jellyfin consiglia di rimuovere i plugin di terze parti prima di un aggiornamento importante:
+**Backup:** usa uno di questi metodi.
 
-1. Pagina impostazioni → Strumenti → **Esporta CSV** per ogni utente (l'export riguarda l'utente scelto lì), oppure
-   copia la cartella `ratings/` indicata sopra.
-2. Aggiorna Jellyfin alla 12, poi installa il plugin dal catalogo (la build `jf12` viene scelta da sola).
-3. Pagina impostazioni → **Importa CSV**.
+- Copia la cartella `ratings/` indicata sopra (tutti gli utenti).
+- Oppure apri **Strumenti**, scegli un utente e premi **Esporta CSV**. Ripeti per ogni utente.
 
-I voti sono comunque rispecchiati sui campi `Likes`/`Rating` di Jellyfin, che sopravvivono all'aggiornamento.
+**Ripristino o passaggio a un nuovo server, anche da 10.11 a 12:**
 
-## Domande frequenti
+1. Installa il plugin sul nuovo server (la build giusta viene scelta da sola).
+2. Apri **Strumenti**, scegli l'utente e premi **Importa CSV**. Ripeti per ogni utente.
 
-**I pollici non compaiono.** Controlla che File Transformation sia installato e attivo, poi ricarica la pagina con
-Ctrl+F5. Apri la console del browser (F12) e cerca le righe che iniziano con `[RatingsRecs]`.
+L'importazione scrive anche i campi voto, "mi piace" e Preferiti di Jellyfin, con le stesse regole del voto dato nella pagina del titolo.
+Jellyfin consiglia di togliere i plugin di terze parti prima di un aggiornamento importante: esporta prima.
 
-**Le app TV e mobile mostrano i pollici?** No: lì resta il cuore, che vale +3. Su Jellyfin 12 gli elenchi "Simili"
-di quelle app usano i tuoi voti.
+## Disinstallazione
 
-**"Modular Home" (o un'altra voce di Plugin Pages) mostra "Pagina non trovata" e l'indirizzo è
-`#/userpluginsettings?pageUrl=…` senza `.html`.** Non dipende da questo plugin. Il browser sta usando una copia
-vecchia di `main.jellyfin.bundle.js` senza la pagina aggiunta da Plugin Pages (`userpluginsettings.html`), e il client
-web riscrive gli indirizzi `….html` sconosciuti togliendo `.html`. Per qualche secondo dopo ogni avvio di Jellyfin (e
-prima di installare Plugin Pages) quel file viene servito non modificato e **senza `Cache-Control`**: il browser può
-tenerlo un giorno o più senza richiederlo al server, quindi una ricarica normale non basta e aggiungere `.html` nemmeno.
-Soluzione, con Jellyfin avviato del tutto:
-- Chrome / Edge: apri gli strumenti per sviluppatori (F12), clic destro sul pulsante di ricarica →
-  **Svuota la cache e ricarica forzatamente**;
-- oppure cancella i dati del sito per l'indirizzo di Jellyfin nel browser (dovrai accedere di nuovo);
-- oppure, nella console degli strumenti per sviluppatori sulla pagina di Jellyfin, esegui:
-  ```js
-  fetch([...document.scripts].find(s => /main\.jellyfin\.bundle/.test(s.src)).src, { cache: 'reload' }).then(() => location.reload())
-  ```
-Evita di aprire il client web nei primi secondi dopo il riavvio di Jellyfin.
+1. Apri **Pannello di controllo → Plugin → Ratings & Recommendations** e scegli **Disinstalla**.
+2. Riavvia Jellyfin.
+3. Ricarica il client web con **Ctrl+F5**.
 
-**Dopo un aggiornamento la pagina impostazioni sembra vecchia o mostra chiavi non tradotte.** Il browser ha tenuto la
-pagina precedente: ricarica il pannello di controllo con Ctrl+F5.
+Su Jellyfin 12 il nome del provider resta nelle impostazioni delle librerie. Jellyfin lo ignora quando il plugin non c'è più.
 
-**La pagina impostazioni dice "This is the build for Jellyfin 10.11 but the server runs 12".** È stato installato a
-mano lo zip per l'altra versione di Jellyfin: rimuovi il plugin e installalo dal catalogo, che sceglie la build giusta.
+**Cosa resta, per scelta:** le copie dei voti sui campi voto, "mi piace" e Preferiti di Jellyfin, e i file dei voti.
 
-**Gli altri utenti vedono i miei voti?** No. Ogni utente ha voti e consigli separati. Gli amministratori (e le chiavi
-API) possono leggere, esportare, cambiare e cancellare i voti degli altri.
+**Per togliere tutto:** dopo il passo 2 cancella la cartella
+`plugins/configurations/Jellyfin.Plugin.RatingsRecs/` e il file `Jellyfin.Plugin.RatingsRecs.xml` accanto.
 
-**Come rimuovo il plugin e i suoi dati?** Disinstallalo da Pannello di controllo → Plugin, riavvia, poi cancella la
-cartella `plugins/configurations/Jellyfin.Plugin.RatingsRecs/` e il file delle impostazioni `Jellyfin.Plugin.RatingsRecs.xml`
-accanto. I voti copiati su `Rating`/`Likes`/Preferiti di
-Jellyfin restano, per scelta.
+## Risoluzione dei problemi
 
-## Compilare in locale
+**I pollici non compaiono.**
+Controlla che File Transformation sia installato e attivo, poi ricarica con **Ctrl+F5**.
+La pagina delle impostazioni mostra lo stato di ogni integrazione.
 
-Requisiti: .NET SDK 9 e 10.
+**"Modular Home" o un'altra voce di Plugin Pages mostra "Page not found".**
+Il browser ha tenuto una copia vecchia dei file web di Jellyfin. Svuota la cache quando Jellyfin è avviato del tutto:
+
+- **Chrome / Edge:** premi **F12**, clic destro sul pulsante di ricarica, scegli **Svuota la cache e ricarica manualmente**.
+- **Firefox:** premi **Ctrl+Maiusc+Canc**, spunta solo **Cache**, scegli **Cancella adesso**, poi ricarica.
+
+Evita di aprire il client web nei primi secondi dopo l'avvio di Jellyfin. La causa è descritta in
+[docs/NOTES.md](docs/NOTES.md#pagina-non-trovata-dopo-un-riavvio).
+
+**La pagina delle impostazioni sembra vecchia o mostra chiavi non tradotte.** Ricarica il pannello con **Ctrl+F5**.
+
+**La pagina delle impostazioni dice che la build è per l'altra versione di Jellyfin.**
+È stato installato uno zip a mano. Disinstallalo e installa il plugin da **Pannello di controllo → Plugin → Disponibile**.
+
+**I consigli sembrano generici.** Vota almeno 5 titoli. Controlla che i metadati della libreria abbiano generi e persone.
+
+### Cosa allegare a una segnalazione
+
+- **Log del server:** **Pannello di controllo → Log**. Le righe del plugin iniziano con `Ratings & Recommendations:`.
+- **Console del browser:** premi **F12**, apri **Console**. Le righe del plugin iniziano con `[RatingsRecs]`.
+- **Versioni:** Jellyfin, il plugin, File Transformation e Home Screen Sections, se installato.
+- **Layout web:** Legacy o Modern, e il browser.
+- **Pagina delle impostazioni:** uno screenshot del riquadro di stato in alto.
+
+## Supporto
+
+- **Bug:** [apri una issue](https://github.com/NotEnjoyingThis/jellyfin-plugin-ratings-recommendations/issues/new/choose).
+- **Domande e idee:** [Discussions](https://github.com/NotEnjoyingThis/jellyfin-plugin-ratings-recommendations/discussions).
+- **Problemi di sicurezza:** segnalali in privato, come spiegato in [SECURITY.md](SECURITY.md).
+
+## Contribuire e compilare
+
+I contributi sono benvenuti. Leggi prima [CONTRIBUTING.md](CONTRIBUTING.md).
+Spiega la compilazione, i test, i server Docker di prova e il processo di rilascio.
 
 ```bash
 dotnet test Jellyfin.Plugin.RatingsRecommendations.sln -c Release
-./build.ps1   # Windows PowerShell 5.1 / PowerShell 7
-./build.sh    # Linux/macOS (serve zip)
+./build.ps1   # Windows; ./build.sh su Linux/macOS
 ```
 
-Gli zip finiscono in `artifacts/`. Per i server Docker di prova vedi [CONTRIBUTING.md](CONTRIBUTING.md).
+Gli zip finiscono in `artifacts/`. Per compilare servono gli SDK .NET 9 e 10.
 
-## Licenza
+## Riconoscimenti
 
-[GPL-3.0](LICENSE). Documento di design: [docs/DESIGN.md](docs/DESIGN.md).
+- [File Transformation](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation),
+  [Home Screen Sections](https://github.com/IAmParadox27/jellyfin-plugin-home-sections) e
+  [Plugin Pages](https://github.com/IAmParadox27/jellyfin-plugin-pages) di IAmParadox27.
+- Il [modello ufficiale di plugin per Jellyfin](https://github.com/jellyfin/jellyfin-plugin-template).
+
+## Licenza e avvertenze
+
+[GPL-3.0](LICENSE). Questo software è fornito senza alcuna garanzia.
+
+This project is not affiliated with or endorsed by the Jellyfin project.
+(Questo progetto non è affiliato al progetto Jellyfin né approvato da esso.)
