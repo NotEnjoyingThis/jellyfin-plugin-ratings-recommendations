@@ -1,6 +1,8 @@
 # Contributing
 
 Thanks for helping! Issues and pull requests are welcome in English or Italian.
+Questions and ideas go to [Discussions](https://github.com/NotEnjoyingThis/jellyfin-plugin-ratings-recommendations/discussions);
+security problems are reported privately, see [SECURITY.md](SECURITY.md).
 
 ## Requirements
 
@@ -49,7 +51,8 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 - Version-specific code (Jellyfin 10.11 vs 12) only behind the internal gateways in `Compat/` (`#if JF12`).
 - No outgoing network calls; no new dependencies without discussing them in an issue first.
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `test:`, `docs:`, `chore:`.
-- Update `CHANGELOG.md` under `Unreleased`.
+- Update `CHANGELOG.md` under `Unreleased`, written for Jellyfin users: what changes for them, in plain words.
+  Developer-only changes go last, under `### For developers`. This text becomes the Release notes.
 
 ## Translations
 
@@ -72,7 +75,8 @@ Status messages on the settings page come from the server log and stay in Englis
 `.github/workflows/release.yml` then checks that the tag is on `main` and that the CHANGELOG section exists, runs the
 tests, builds both zips (version `X.Y.Z.0`, reproducible), publishes the GitHub Release with the zips and their
 `.sha256` files, adds the two new entries on top of `manifest.json` (Jellyfin 12 first) with a bot commit on `main`,
-and finally downloads the zips again to check their MD5 against the manifest. Never edit `manifest.json` by hand.
+and finally downloads the zips again to check their MD5 against the manifest. Never edit the `versions` of
+`manifest.json` by hand. Its `description` and `overview` are not touched by the workflow: keep them equal to `build.yaml`.
 The workflow pushes to `main` with a normal push: the "Protect main" ruleset only blocks force pushes and deleting the
 branch. Workflows get read-only permissions by default; each job asks for what it needs.
 

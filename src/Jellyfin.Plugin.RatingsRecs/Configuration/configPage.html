@@ -187,8 +187,8 @@
                 var engineFields = [
                     { key: 'WeightGenre' }, { key: 'WeightDirector' }, { key: 'WeightActor' }, { key: 'WeightWriter' },
                     { key: 'WeightTag' }, { key: 'WeightStudio' }, { key: 'WeightDecade' }, { key: 'WeightCollection' },
-                    { key: 'SmoothingK' }, { key: 'HalfLifeDays' }, { key: 'TasteWeight' }, { key: 'QualityWeight' },
-                    { key: 'ExplorationWeight' }, { key: 'DiversityLambda' }, { key: 'ProximityPenalty' },
+                    { key: 'SmoothingK', hint: true }, { key: 'HalfLifeDays', hint: true }, { key: 'TasteWeight' }, { key: 'QualityWeight' },
+                    { key: 'ExplorationWeight' }, { key: 'DiversityLambda', hint: true }, { key: 'ProximityPenalty' },
                     { key: 'ColdStartThreshold', integer: true }
                 ];
                 var similarLibraryTypes = ['movies', 'tvshows', 'mixed'];
@@ -285,7 +285,13 @@
                     var engine = q('#rrEngine');
                     engine.innerHTML = '';
                     engineFields.forEach(function (f) {
-                        field(engine, 'rrCfg' + f.key, t('engine.' + f.key), 'number', f.integer ? '1' : '0.05', { min: '0' });
+                        var wrapper = field(engine, 'rrCfg' + f.key, t('engine.' + f.key), 'number', f.integer ? '1' : '0.05', { min: '0' });
+                        if (f.hint) {
+                            var hint = document.createElement('div');
+                            hint.className = 'fieldDescription';
+                            hint.textContent = t('engine.' + f.key + '.hint');
+                            wrapper.appendChild(hint);
+                        }
                     });
                 }
 

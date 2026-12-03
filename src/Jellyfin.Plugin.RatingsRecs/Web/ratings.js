@@ -1,6 +1,6 @@
 /*
  * Ratings & Recommendations - web client.
- * Replaces the Favourite heart with a 4-level thumbs selector (docs/DESIGN.md, sections 7.1-7.2).
+ * Replaces the Favorites heart with a 4-level thumbs selector (docs/DESIGN.md, sections 7.1-7.2).
  * No dependencies, no build step. Served by the plugin with a `window.RatingsRecsBootstrap` prelude.
  *
  * Safety rules: the heart is hidden, never removed; nothing here may throw into jellyfin-web;
@@ -994,7 +994,7 @@
                 state.missingNoted[key] = true;
                 setTimeout(function () {
                     if (!queryFirst(activePage(adapter), adapter.detailHeart) && location.hash === key) {
-                        log('favourite button not found on this page (' + adapter.name + ' layout): leaving it unchanged.');
+                        log('Favorites button not found on this page (' + adapter.name + ' layout): leaving it unchanged.');
                     }
                 }, 3000);
             }
