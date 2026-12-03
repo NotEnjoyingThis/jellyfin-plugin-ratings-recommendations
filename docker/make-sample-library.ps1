@@ -57,6 +57,31 @@ function Get-PeopleXml($directors, $writers, $actors) {
     return $sb.ToString()
 }
 
+# Plain poster (gradient + title) so cards in screenshots are readable. Needs System.Drawing (Windows): skipped elsewhere.
+function Write-Poster([string]$path, [string]$title, [string]$year, [int]$index) {
+    try { Add-Type -AssemblyName System.Drawing -ErrorAction Stop } catch { return }
+    $palette = @(@(70, 40, 120), @(20, 90, 130), @(130, 50, 60), @(30, 110, 80), @(120, 90, 30), @(60, 60, 140), @(110, 40, 100))
+    $c = $palette[$index % $palette.Count]
+    $bmp = New-Object System.Drawing.Bitmap(400, 600)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    try {
+        $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+        $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+        $rect = New-Object System.Drawing.Rectangle(0, 0, 400, 600)
+        $bg = New-Object System.Drawing.Drawing2D.LinearGradientBrush($rect, [System.Drawing.Color]::FromArgb($c[0], $c[1], $c[2]), [System.Drawing.Color]::FromArgb(15, 15, 25), 90.0)
+        $g.FillRectangle($bg, $rect)
+        $format = New-Object System.Drawing.StringFormat
+        $format.Alignment = [System.Drawing.StringAlignment]::Center
+        $format.LineAlignment = [System.Drawing.StringAlignment]::Center
+        $font = New-Object System.Drawing.Font('Segoe UI Semibold', 40, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
+        $small = New-Object System.Drawing.Font('Segoe UI', 26, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
+        $g.DrawString($title, $font, [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF(30, 120, 340, 300)), $format)
+        $g.DrawString($year, $small, [System.Drawing.Brushes]::Gainsboro, (New-Object System.Drawing.RectangleF(30, 440, 340, 60)), $format)
+        $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+    }
+    finally { $g.Dispose(); $bmp.Dispose() }
+}
+
 # title | year | genres | directors | writers | actors | tags | studio | collection | rating
 $movies = @(
     @('Orbit of Glass', 1982, 'Science Fiction,Horror', 'Ilaria Venn', 'Marco Dell', 'Ada Ross,Luca Ferri,Nina Hale,Piet Sorel,Gemma Rae', 'space,alien', 'Northlight Pictures', 'Orbit Saga', 7.9),
@@ -73,12 +98,15 @@ $movies = @(
     @('The Last Archivist', 2021, 'Science Fiction,Drama', 'Vera Holm', 'Yuki Tam', 'Mira Lenz,Luca Ferri,Piet Sorel', 'library,future', 'Coldframe', '', 7.4)
 )
 
+$posterIndex = 0
 foreach ($m in $movies) {
     $title = $m[0]; $year = $m[1]
     $folderName = ($title -replace '[:\\/*?"<>|]', '') + ' (' + $year + ')'
     $dir = Join-Path $moviesDir $folderName
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     Copy-Item $clip (Join-Path $dir ($folderName + '.mp4'))
+    Write-Poster (Join-Path $dir 'poster.jpg') $title ([string]$year) $posterIndex
+    $posterIndex++
 
     $sb = New-Object System.Text.StringBuilder
     [void]$sb.AppendLine('<?xml version="1.0" encoding="utf-8" standalone="yes"?>')
@@ -124,6 +152,8 @@ $shows = @(
 foreach ($s in $shows) {
     $showDir = Join-Path $showsDir $s.Title
     New-Item -ItemType Directory -Force -Path $showDir | Out-Null
+    Write-Poster (Join-Path $showDir 'poster.jpg') $s.Title ([string]$s.Year) $posterIndex
+    $posterIndex++
     $sb = New-Object System.Text.StringBuilder
     [void]$sb.AppendLine('<?xml version="1.0" encoding="utf-8" standalone="yes"?>')
     [void]$sb.AppendLine('<tvshow>')
