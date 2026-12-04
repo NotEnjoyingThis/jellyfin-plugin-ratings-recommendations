@@ -158,7 +158,8 @@ function createDom() {
     function parseHTML(html) {
         const root = new Element('#root');
         const stack = [root];
-        const re = /<\/([a-zA-Z0-9-]+)\s*>|<([a-zA-Z0-9-]+)((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*(\/?)>|([^<]+)/g;
+        // Names and unquoted values exclude quotes, '=', '<', '>' and '`' (as in HTML): one way to match, no ReDoS.
+        const re = /<\/([a-zA-Z0-9-]+)\s*>|<([a-zA-Z0-9-]+)((?:\s+[^\s"'=<>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*(\/?)>|([^<]+)/g;
         const unescape = (s) => s.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
         let m;
         while ((m = re.exec(html))) {
@@ -166,7 +167,7 @@ function createDom() {
             if (m[1]) { if (stack.length > 1) { stack.pop(); } continue; }
             if (m[5] !== undefined) { const t = new Text(unescape(m[5])); t.parentNode = top; top.childNodes.push(t); continue; }
             const el = new Element(m[2]);
-            const attrRe = /([^\s=>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
+            const attrRe = /([^\s"'=<>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
             let a;
             while ((a = attrRe.exec(m[3] || ''))) { el._attrs.set(a[1], unescape(a[2] !== undefined ? a[2] : (a[3] !== undefined ? a[3] : (a[4] || '')))); }
             el.parentNode = top;
