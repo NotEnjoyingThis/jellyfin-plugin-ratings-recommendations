@@ -86,11 +86,11 @@ public sealed class PresenterVisibilityTests : IDisposable
         Assert.DoesNotContain(_hidden.Id, ids);
     }
 
-    private sealed class HidingLibrary(IReadOnlyList<BaseItem> items, IReadOnlyList<BaseItem> played) : ILibraryGateway
+    private sealed class HidingLibrary(IReadOnlyList<BaseItem> all, IReadOnlyList<BaseItem> played) : ILibraryGateway
     {
         public HashSet<Guid> Hidden { get; } = [];
 
-        public BaseItem? GetItem(Guid id) => items.FirstOrDefault(i => i.Id == id);
+        public BaseItem? GetItem(Guid id) => all.FirstOrDefault(i => i.Id == id);
 
         public IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null, bool withUserData = true)
         {
@@ -99,12 +99,12 @@ public sealed class PresenterVisibilityTests : IDisposable
                 return [];
             }
 
-            return (isPlayed == true ? played : items).Where(i => kinds.Contains(i.GetBaseItemKind())).ToList();
+            return (isPlayed == true ? played : all).Where(i => kinds.Contains(i.GetBaseItemKind())).ToList();
         }
 
         public bool IsVisible(BaseItem item, User user) => !Hidden.Contains(item.Id);
 
-        public IReadOnlyDictionary<Guid, IReadOnlyList<PersonInfo>> GetPeople(IReadOnlyList<BaseItem> list) => new Dictionary<Guid, IReadOnlyList<PersonInfo>>();
+        public IReadOnlyDictionary<Guid, IReadOnlyList<PersonInfo>> GetPeople(IReadOnlyList<BaseItem> items) => new Dictionary<Guid, IReadOnlyList<PersonInfo>>();
 
         public IReadOnlyList<Guid> GetLibraryIds(BaseItem item) => [];
     }

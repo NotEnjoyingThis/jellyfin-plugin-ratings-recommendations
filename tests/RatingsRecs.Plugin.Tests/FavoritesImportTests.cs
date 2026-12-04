@@ -46,15 +46,15 @@ public sealed class FavoritesImportTests : IDisposable
         Assert.Equal(50, store.GetAll(_user.Id).Count);
     }
 
-    private sealed class ListLibrary(IReadOnlyList<BaseItem> items) : ILibraryGateway
+    private sealed class ListLibrary(IReadOnlyList<BaseItem> all) : ILibraryGateway
     {
-        public BaseItem? GetItem(Guid id) => items.FirstOrDefault(i => i.Id == id);
+        public BaseItem? GetItem(Guid id) => all.FirstOrDefault(i => i.Id == id);
 
-        public IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null, bool withUserData = true) => items;
+        public IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null, bool withUserData = true) => all;
 
         public bool IsVisible(BaseItem item, User user) => true;
 
-        public IReadOnlyDictionary<Guid, IReadOnlyList<PersonInfo>> GetPeople(IReadOnlyList<BaseItem> list) => new Dictionary<Guid, IReadOnlyList<PersonInfo>>();
+        public IReadOnlyDictionary<Guid, IReadOnlyList<PersonInfo>> GetPeople(IReadOnlyList<BaseItem> items) => new Dictionary<Guid, IReadOnlyList<PersonInfo>>();
 
         public IReadOnlyList<Guid> GetLibraryIds(BaseItem item) => [];
     }

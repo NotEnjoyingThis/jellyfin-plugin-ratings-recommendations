@@ -185,31 +185,31 @@ public sealed class FavoriteByPluginTests : IDisposable
         }
     }
 
-    private sealed class OneItemLibrary(BaseItem item) : ILibraryGateway
+    private sealed class OneItemLibrary(BaseItem only) : ILibraryGateway
     {
-        public BaseItem? GetItem(Guid id) => id == item.Id ? item : null;
+        public BaseItem? GetItem(Guid id) => id == only.Id ? only : null;
 
-        public IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null, bool withUserData = true) => [item];
+        public IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null, bool withUserData = true) => [only];
 
-        public bool IsVisible(BaseItem candidate, User user) => true;
+        public bool IsVisible(BaseItem item, User user) => true;
 
         public IReadOnlyDictionary<Guid, IReadOnlyList<PersonInfo>> GetPeople(IReadOnlyList<BaseItem> items) => new Dictionary<Guid, IReadOnlyList<PersonInfo>>();
 
-        public IReadOnlyList<Guid> GetLibraryIds(BaseItem candidate) => [];
+        public IReadOnlyList<Guid> GetLibraryIds(BaseItem item) => [];
     }
 
-    private sealed class ItemsLibrary(params BaseItem[] items) : ILibraryGateway
+    private sealed class ItemsLibrary(params BaseItem[] all) : ILibraryGateway
     {
-        public BaseItem? GetItem(Guid id) => Array.Find(items, i => i.Id == id);
+        public BaseItem? GetItem(Guid id) => Array.Find(all, i => i.Id == id);
 
         public IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null, bool withUserData = true)
-            => Array.FindAll(items, i => kinds.Contains(i.GetBaseItemKind()));
+            => Array.FindAll(all, i => kinds.Contains(i.GetBaseItemKind()));
 
-        public bool IsVisible(BaseItem candidate, User user) => true;
+        public bool IsVisible(BaseItem item, User user) => true;
 
-        public IReadOnlyDictionary<Guid, IReadOnlyList<PersonInfo>> GetPeople(IReadOnlyList<BaseItem> people) => new Dictionary<Guid, IReadOnlyList<PersonInfo>>();
+        public IReadOnlyDictionary<Guid, IReadOnlyList<PersonInfo>> GetPeople(IReadOnlyList<BaseItem> items) => new Dictionary<Guid, IReadOnlyList<PersonInfo>>();
 
-        public IReadOnlyList<Guid> GetLibraryIds(BaseItem candidate) => [];
+        public IReadOnlyList<Guid> GetLibraryIds(BaseItem item) => [];
     }
 
     private sealed class FixedConfig : IPluginConfigProvider

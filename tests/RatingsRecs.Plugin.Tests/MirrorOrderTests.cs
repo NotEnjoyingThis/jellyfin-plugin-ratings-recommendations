@@ -93,17 +93,17 @@ public sealed class MirrorOrderTests : IDisposable
         }
     }
 
-    private sealed class OneItemLibrary(BaseItem item) : ILibraryGateway
+    private sealed class OneItemLibrary(BaseItem only) : ILibraryGateway
     {
-        public BaseItem? GetItem(Guid id) => id == item.Id ? item : null;
+        public BaseItem? GetItem(Guid id) => id == only.Id ? only : null;
 
-        public IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null, bool withUserData = true) => [item];
+        public IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null, bool withUserData = true) => [only];
 
-        public bool IsVisible(BaseItem candidate, User user) => true;
+        public bool IsVisible(BaseItem item, User user) => true;
 
         public IReadOnlyDictionary<Guid, IReadOnlyList<PersonInfo>> GetPeople(IReadOnlyList<BaseItem> items) => new Dictionary<Guid, IReadOnlyList<PersonInfo>>();
 
-        public IReadOnlyList<Guid> GetLibraryIds(BaseItem candidate) => [];
+        public IReadOnlyList<Guid> GetLibraryIds(BaseItem item) => [];
     }
 
     private sealed class FixedConfig : IPluginConfigProvider

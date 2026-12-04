@@ -488,9 +488,14 @@ public sealed class RatingStore : IRatingStore
         try
         {
             using var document = JsonDocument.Parse(text);
-            return document.RootElement.ValueKind == JsonValueKind.Object
+            if (document.RootElement.ValueKind == JsonValueKind.Object
                 && document.RootElement.TryGetProperty("schemaVersion", out var version)
-                && version.TryGetInt32(out var number) ? number : 0;
+                && version.TryGetInt32(out var number))
+            {
+                return number;
+            }
+
+            return 0;
         }
         catch (JsonException)
         {

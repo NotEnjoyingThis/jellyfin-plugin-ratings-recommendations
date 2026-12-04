@@ -131,16 +131,16 @@ public sealed class RecommendationCacheTests : IDisposable
         public bool IsAdministrator(User user) => false;
     }
 
-    private sealed class ListLibrary(IReadOnlyList<BaseItem> items) : ILibraryGateway
+    private sealed class ListLibrary(IReadOnlyList<BaseItem> all) : ILibraryGateway
     {
-        public BaseItem? GetItem(Guid id) => items.FirstOrDefault(i => i.Id == id);
+        public BaseItem? GetItem(Guid id) => all.FirstOrDefault(i => i.Id == id);
 
         public IReadOnlyList<BaseItem> GetItems(User? user, IReadOnlyList<BaseItemKind> kinds, bool? isFavorite = null, bool? isPlayed = null, bool? isResumable = null, bool withUserData = true)
-            => isFavorite is null && isPlayed is null && isResumable is null ? items.Where(i => kinds.Contains(i.GetBaseItemKind())).ToList() : [];
+            => isFavorite is null && isPlayed is null && isResumable is null ? all.Where(i => kinds.Contains(i.GetBaseItemKind())).ToList() : [];
 
         public bool IsVisible(BaseItem item, User user) => true;
 
-        public IReadOnlyDictionary<Guid, IReadOnlyList<PersonInfo>> GetPeople(IReadOnlyList<BaseItem> list) => new Dictionary<Guid, IReadOnlyList<PersonInfo>>();
+        public IReadOnlyDictionary<Guid, IReadOnlyList<PersonInfo>> GetPeople(IReadOnlyList<BaseItem> items) => new Dictionary<Guid, IReadOnlyList<PersonInfo>>();
 
         public IReadOnlyList<Guid> GetLibraryIds(BaseItem item) => [];
     }
